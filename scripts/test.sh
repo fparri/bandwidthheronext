@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+find extension -name '*.js' -print0 | xargs -0 -n1 node --check
+find server tests -name '*.php' -print0 | xargs -0 -n1 php -l
+node tests/core.test.cjs
+php tests/server.test.php "$@"

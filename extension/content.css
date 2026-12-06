@@ -1,0 +1,2 @@
+img[data-hero-placeholder="click"]{cursor:zoom-in!important}
+img[data-hero-placeholder="collapse"]{visibility:hidden!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important}

@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict');const H=require('../extension/core.js');
+assert.deepEqual(H.rules(H.defaults),[]);
+const base=H.normalize({enabled:true,server:'https://example.com/hero/index.php',token:'a'.repeat(64),excluded:['EXAMPLE.org','invalid/'],only:['news.example.net']});
+assert.equal(base.quality,65);assert.deepEqual(base.excluded,['example.org']);assert.equal(H.endpoint('http://example.com/index.php'),'');assert.equal(H.endpoint('https://x.com/index.php?a=b'),'');
+const rs=H.rules(base);assert.equal(rs.length,2);assert.equal(rs[0].action.redirect.regexSubstitution.endsWith('src=\\0'),true);assert.equal(rs[0].condition.initiatorDomains[0],'news.example.net');assert.equal(rs[1].action.requestHeaders[0].value,'a'.repeat(64));
+const re=new RegExp(rs[0].condition.regexFilter,'i');for(const u of ['https://cdn.example.net/img/a.jpg','https://cdn.example.net/img/a%20b.PNG','https://a.b/a.webp'])assert(re.test(u),u);
+for(const u of ['http://cdn.example.net/a.jpg','https://cdn.example.net/a.jpg?key=123','https://user:pw@cdn.example.net/a.jpg','https://a.b/a.svg','https://a.b/a&b.png','https://a.b:8888/a.png'])assert(!re.test(u),u);
+const b=H.rules({...base,mode:'block',preserve:true,media:true,fonts:true});assert.equal(b[0].action.redirect.extensionPath,'/placeholder.svg');assert.deepEqual(b[1].condition.resourceTypes,['media','font']);
+assert.equal(H.normalize({profile:'custom',quality:101,maxSide:0}).maxSide,0);assert.equal(H.normalize({profile:'custom',quality:101}).quality,65);assert(H.matches('a.example.com',['example.com']));assert(!H.matches('notexample.com',['example.com']));
+assert.equal(H.bytes(1000),'1 KB');console.log('JS core: OK');
