@@ -1,0 +1,42 @@
+name: Validate and package
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: gd, curl, dom, exif, zlib, fileinfo
+          coverage: none
+          tools: none
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Syntax, security, cache, image and HTML tests
+        run: bash scripts/test.sh --full
+      - name: HTTP endpoint tests
+        run: python3 tests/http.test.py
+      - name: Generate ZIPs
+        run: python3 scripts/package.py
+      - name: Validate archive contents and hashes
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          for file in *.zip; do unzip -t "$file"; done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bandwidth-hero-next
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
