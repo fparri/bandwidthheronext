@@ -1,4 +1,12 @@
-# Verifiche svolte — 0.1.0
+# Verifiche svolte — 0.1.1
+
+- Corretto il flag non supportato `LIBXML_NOWARNING` in `Dom\HTMLDocument::createFromString()` (errore ValueError riportato da GitHub Actions su 0.1.0). Rimane `LIBXML_NOERROR`.
+- Aggiunto un test HTML5 con chiusura implicita dei paragrafi. Il test HTML Lite originale e `--full` restano obbligatori in CI.
+- Rieseguiti localmente: sintassi PHP/JS, JS core, sicurezza/cache PHP, test HTTP locali: PASS. GD/DOM: SKIP (moduli assenti); cURL non disponibile. Nessun test completo DOM effettuato localmente.
+- Il log GitHub fornito dall'utente per 0.1.0 conferma GD: OK e JS core: OK; il test DOM si interrompeva con il flag non valido. La CI 0.1.1 deve ancora essere eseguita.
+
+## Verifiche e limiti della versione precedente
+
 
 Ambiente locale: PHP 8.4.24, Node 22.16.0, Chromium 144.0.7559.96.
 

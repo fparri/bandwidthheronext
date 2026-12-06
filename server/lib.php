@@ -70,7 +70,7 @@ function imageResult(string $data,int $q,int $side,bool $gray,int $maxPixels): a
 function memoryBudget(): int {$s=trim(ini_get('memory_limit')?:'128M');if($s==='-1')return 128*1024*1024;$n=(int)$s;$mul=match(strtolower(substr($s,-1))){'g'=>1073741824,'m'=>1048576,'k'=>1024,default=>1};return max(0,min(128*1024*1024,$n*$mul)-memory_get_usage(true)-8*1024*1024);}
 function htmlResult(string $html): array {
     if(!class_exists('DOM\\HTMLDocument'))fail(503,'DOM PHP 8.4 non disponibile');
-    $doc=\DOM\HTMLDocument::createFromString($html,LIBXML_NOERROR|LIBXML_NOWARNING);
+    $doc=\DOM\HTMLDocument::createFromString($html,LIBXML_NOERROR);
     $title=trim($doc->querySelector('title')?->textContent??'');
     foreach($doc->querySelectorAll('script,style,noscript,svg,iframe,nav,footer,header,aside,form,template,button,video,audio') as $n)$n->remove();
     $root=$doc->querySelector('article')??$doc->querySelector('main')??$doc->body;

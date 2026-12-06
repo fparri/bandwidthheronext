@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bandwidth Hero Next",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Risparmio dati con compressore PHP personale, blocco risorse e lettura leggera.",
   "minimum_chrome_version": "120",
   "icons": {

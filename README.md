@@ -1,6 +1,6 @@
 # Bandwidth Hero Next
 
-**Personal Data Saver** — riscrittura essenziale, ispirata a Bandwidth Hero 2.1.4 (MIT, copyright Anatoliy Yastreb). Versione 0.1.0 beta tecnica. PHP 8.4+, Manifest V3, HTML/CSS/JavaScript nativi. Nessuna libreria applicativa, database, bundler, npm o Composer. Python e Node servono soltanto a packaging/test, non all'installazione. Icona originale e licenza conservate.
+**Personal Data Saver** — riscrittura essenziale, ispirata a Bandwidth Hero 2.1.4 (MIT, copyright Anatoliy Yastreb). Versione 0.1.1 beta tecnica. PHP 8.4+, Manifest V3, HTML/CSS/JavaScript nativi. Nessuna libreria applicativa, database, bundler, npm o Composer. Python e Node servono soltanto a packaging/test, non all'installazione. Icona originale e licenza conservate.
 
 ## Cosa fa
 

@@ -1,6 +1,6 @@
 # Installazione del motore PHP — Bandwidth Hero Next
 
-Versione 0.1.0, beta tecnica. Hosting condiviso Linux/Apache o equivalente, PHP 8.4 o 8.5, HTTPS valido, GD con WebP, cURL, DOM (HTMLDocument), EXIF e zlib. Consigliati almeno 128 MiB di memory_limit e connessioni DNS/HTTP(S) in uscita. Non occorrono database, Node, Composer, Docker, accesso SSH o cron. Per JPEG EXIF è raccomandata e senza di essa i JPEG non sono ricompressi. Non tutti i piani condivisi consentono richieste esterne.
+Versione 0.1.1, beta tecnica. Hosting condiviso Linux/Apache o equivalente, PHP 8.4 o 8.5, HTTPS valido, GD con WebP, cURL, DOM (HTMLDocument), EXIF e zlib. Consigliati almeno 128 MiB di memory_limit e connessioni DNS/HTTP(S) in uscita. Non occorrono database, Node, Composer, Docker, accesso SSH o cron. Per JPEG EXIF è raccomandata e senza di essa i JPEG non sono ricompressi. Non tutti i piani condivisi consentono richieste esterne.
 
 1. Estrai `bandwidth-hero-php.zip`. Carica i file (incluso `.htaccess`) via FTP/SFTP in una cartella come `public_html/hero/`.
 2. Copia `config.example.php` in `config.php`. Genera un token casuale di 32 byte (64 caratteri esadecimali) con un generatore crittografico locale, ad esempio in terminale `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` oppure `openssl rand -hex 32`. Se non hai PHP locale, usa un generatore sicuro del tuo gestore password. Non pubblicare il token.
