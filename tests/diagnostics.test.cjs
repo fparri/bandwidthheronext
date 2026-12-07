@@ -7,6 +7,15 @@ const handlers={};
 const on=name=>({addListener:fn=>{handlers[name]=fn;}});
 const db={settings:{enabled:true,mode:'compress',server:'https://example.com/hero/index.php',token:'a'.repeat(64)}};
 const chrome={runtime:{getURL:p=>'chrome-extension://test/'+p,onInstalled:on('installed'),onStartup:on('startup'),onMessage:on('message')},tabs:{onRemoved:on('removed'),onUpdated:on('updated')},webRequest:{onBeforeRedirect:on('redirect'),onCompleted:on('completed'),onErrorOccurred:on('error')},storage:{local:{get:async k=>({[k]:db[k]}),set:async o=>Object.assign(db,o)}}};
+let dynamicRules=[], sessionRules=[], rejectRegex=false;
+chrome.declarativeNetRequest={
+ getDynamicRules:async()=>dynamicRules,
+ isRegexSupported:async()=>({isSupported:!rejectRegex,reason:rejectRegex?'memoryLimitExceeded':undefined}),
+ updateDynamicRules:async({removeRuleIds,addRules})=>{dynamicRules=[...dynamicRules.filter(r=>!removeRuleIds.includes(r.id)),...addRules];},
+ getSessionRules:async()=>sessionRules,
+ updateSessionRules:async({removeRuleIds})=>{sessionRules=sessionRules.filter(r=>!removeRuleIds.includes(r.id));}
+};
+chrome.action={setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}};
 let response=new Response(new Uint8Array(100),{headers:{'X-Hero-Original':'1000','X-Hero-Result':'100','Content-Type':'image/webp','X-Hero-Cache':'MISS'}});
 let lastFetch;
 const ctx=vm.createContext({chrome,console,URL,AbortSignal,TextEncoder,setTimeout,clearTimeout,fetch:async(url,opts)=>{lastFetch={url,opts};return response;}});
@@ -31,5 +40,16 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
  handlers.completed({url:proxy,statusCode:413});
  r=await message({type:'get'});assert.equal(r.stats.attempted,1);assert.equal(r.stats.original,1100);assert.equal(r.stats.received,200);assert.equal(r.stats.compressed,1);assert.equal(r.stats.unchanged,1);assert.equal(r.stats.cached,1);assert.equal(r.stats.errors,4);assert.equal(r.stats.rateLimited,1);assert.equal(r.stats.tooLarge,1);assert.equal(r.stats.direct,1);assert.equal(r.stats.skipped,1);assert.equal(r.stats.missingHeaders,1);
  await message({type:'reset'});r=await message({type:'get'});assert.equal(r.stats.attempted,0);assert.equal(r.stats.original,0);assert.equal(r.stats.errors,0);
- console.log('Background image diagnostics (mocked WebExtensions): OK');
+ const baseline={...db.settings};
+ for(const coverage of ['standard','extended','advanced']){
+  const requested={...baseline,coverage,advancedDomains:['cdn.example.com']};
+  const saved=await message({type:'save',settings:requested});assert.equal(saved.ok,true);assert.equal(saved.settings.coverage,coverage);
+  assert.deepEqual(JSON.parse(JSON.stringify((await message({type:'get'})).settings)),JSON.parse(JSON.stringify(saved.settings)));
+  assert(dynamicRules.length>1);assert(dynamicRules.some(rule=>rule.action.type==='redirect'));
+ }
+ const previous=dynamicRules;rejectRegex=true;
+ r=await message({type:'save',settings:{...baseline,coverage:'standard'}});assert.equal(r.ok,false);assert.match(r.error,/memoryLimitExceeded/);assert.equal(dynamicRules,previous);assert.equal((await message({type:'get'})).settings.coverage,'advanced');
+ rejectRegex=false;
+ r=await message({type:'save',settings:{enabled:true,mode:'block',preserve:true,click:true}});assert.equal(r.ok,true);assert.equal(dynamicRules.length,1);
+ console.log('Background image diagnostics and save through messaging (mocked WebExtensions): OK');
 })().catch(e=>{console.error(e);process.exitCode=1;});

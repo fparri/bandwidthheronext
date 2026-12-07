@@ -1,12 +1,13 @@
 // Real Chromium smoke test using only Node's native HTTP, WebSocket and process APIs.
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,realpath} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {createServer} from 'node:http';
 import {createServer as createTLS} from 'node:https';
 import assert from 'node:assert/strict';
-const bin=process.env.CHROMIUM||'chromium';const ext=resolve('extension');const profile=await mkdtemp(join(tmpdir(),'hero-chrome-'));
+const bin=process.env.CHROMIUM||'chromium';const ext=await realpath(resolve('extension'));const profile=await mkdtemp(join(tmpdir(),'hero-chrome-'));
 let requests=0;const fixture=createServer((req,res)=>{if(req.url==='/img.png'){requests++;res.setHeader('Content-Type','image/png');res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64'));}else{res.setHeader('Content-Type','text/html');res.end('<!doctype html><img id="image" src="/img.png" width="240" height="120" alt="test">');}});await new Promise(r=>fixture.listen(0,'127.0.0.1',r));
 const originHost='origin.hero.example.com',proxyHost='proxy.hero.example.net';
 const token='a'.repeat(64),png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64');
@@ -36,32 +37,70 @@ const child=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage'
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn){let e;for(let i=0;i<80;i++){try{const r=await fn();if(r)return r;}catch(err){e=err;}await sleep(150);}throw e||Error('timeout: browser/extension not reachable (check executable and policy)');}
 async function cdp(url){const w=new WebSocket(url);await new Promise((ok,no)=>{w.onopen=ok;w.onerror=no;});let id=0;const pending=new Map();w.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [ok,no]=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result);}};return {send(method,params={}){return new Promise((ok,no)=>{const i=++id;pending.set(i,[ok,no]);w.send(JSON.stringify({id:i,method,params}));});},close(){w.close();}};}
-let sw,pg,ui;try{const port=await until(async()=>Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]));const root=`http://127.0.0.1:${port}`;const targets=async()=>await (await fetch(root+'/json/list')).json();const worker=await until(async()=>(await targets()).find(x=>x.type==='service_worker'&&x.url.endsWith('/background.js')));sw=await cdp(worker.webSocketDebuggerUrl);const evaluate=async(c,expression)=>{const r=await c.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
-// Verify DNR accepts the proxy rules on a real Chromium (no remote requests).
-const proxy={enabled:true,server:'https://example.com/hero/index.php',token:'a'.repeat(64),mode:'compress'};
-for(const coverage of ['standard','extended','advanced']){
- const s={...proxy,coverage,advancedDomains:['cdn.example.com']};
- assert.equal(await evaluate(sw,`(async()=>{await apply(Hero.normalize(${JSON.stringify(s)}));return (await api.declarativeNetRequest.getDynamicRules()).length === Hero.rules(${JSON.stringify(s)}).length})()`),true,coverage);
-}
+// Chromium derives the ID of an unpacked, keyless extension from its path.
+// This smoke test runs on Linux; never choose an arbitrary background.js target.
+const manifest=JSON.parse(await readFile(join(ext,'manifest.json'),'utf8'));
+const id=createHash('sha256').update(manifest.key?Buffer.from(manifest.key,'base64'):ext).digest('hex').slice(0,32).replace(/./g,c=>String.fromCharCode(97+parseInt(c,16)));
+let control,pg,ui;
+try {
+ const port=await until(async()=>Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]));
+ const root=`http://127.0.0.1:${port}`;
+ const targets=async()=>await (await fetch(root+'/json/list')).json();
+ const evaluate=async(c,expression)=>{const r=await c.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+ const openPage=async url=>{const r=await fetch(root+'/json/new?'+encodeURIComponent(url),{method:'PUT'});if(!r.ok)throw Error(`CDP new page: HTTP ${r.status}`);return cdp((await r.json()).webSocketDebuggerUrl);};
+ const page=await until(async()=>(await targets()).find(x=>x.type==='page'&&x.url==='about:blank'));
+ control=await openPage(`chrome-extension://${id}/options.html`);
+ await until(async()=>{
+  const actual=await evaluate(control,`globalThis.chrome?.runtime?.getManifest?.()?.name===${JSON.stringify(manifest.name)} && chrome.runtime.id===${JSON.stringify(id)} && chrome.runtime.getManifest().version===${JSON.stringify(manifest.version)} && typeof Hero==='object'`);
+  return actual===true;
+ }).catch(e=>{throw Error(`Extension page unavailable (${id}): check installation, policy and browser executable. ${e.message}`);});
+ const message=async m=>{
+  const r=await evaluate(control,`chrome.runtime.sendMessage(${JSON.stringify(m)})`);
+  if(!r?.ok)throw Error(`Extension ${m.type}: ${r?.error||'no response'}`);
+  return r;
+ };
+ // A real extension message wakes the correct service worker and waits for its
+ // serialized handlers, rather than evaluating private functions in CDP.
+ await until(()=>message({type:'get'}));
+ const save=async settings=>{
+  const expected=await evaluate(control,`Hero.normalize(${JSON.stringify(settings)})`);
+  const {settings:applied}=await message({type:'save',settings});
+  assert.deepEqual(applied,expected,'applied settings');
+  const persisted=await message({type:'get'});
+  assert.deepEqual(persisted.settings,applied,'saved settings');
+  const rules=await evaluate(control,`(async()=>({actual:(await chrome.declarativeNetRequest.getDynamicRules()).map(r=>r.id).sort((a,b)=>a-b),expected:Hero.rules(${JSON.stringify(applied)}).map(r=>r.id).sort((a,b)=>a-b)}))()`);
+  assert.deepEqual(rules.actual,rules.expected,'installed DNR rules');
+  return rules.actual.length;
+ };
+ const stats=async()=>(await message({type:'get'})).stats;
+ // Verify DNR accepts the proxy rules on a real Chromium (no remote requests).
+ const proxy={enabled:true,server:'https://example.com/hero/index.php',token:'a'.repeat(64),mode:'compress'};
+ for(const coverage of ['standard','extended','advanced']){
+  console.log(`Installing ${coverage} rules via extension messaging`);
+  const count=await save({...proxy,coverage,advancedDomains:['cdn.example.com']});
+  assert(count>1,`${coverage}: proxy rules must be installed`);
+ }
 console.log('Real DNR validation: standard, extended, advanced OK');
 if (!process.argv.includes('--rules-only')) {
 // End-to-end browser network fixture: local HTTPS, mixed public queries,
 // no-extension resources, iframe and CSS background; privacy cases bypass.
 const networkSettings={enabled:true,mode:'compress',coverage:'extended',server:`https://${proxyHost}/index.php`,token};
-await evaluate(sw,`(async()=>{const s=Hero.normalize(${JSON.stringify(networkSettings)});await apply(s);currentSettings=s;await api.storage.local.set({settings:s});return true})()`);
-const page=(await targets()).find(x=>x.type==='page');pg=await cdp(page.webSocketDebuggerUrl);await pg.send('Page.enable');
+console.log('Testing proxy redirects on HTTPS fixture');
+await save(networkSettings);
+await message({type:'reset'});
+pg=await cdp(page.webSocketDebuggerUrl);await pg.send('Page.enable');
 await pg.send('Page.navigate',{url:`https://${originHost}/test-page`});
 await until(()=>proxies.length>=allowed.length&&denied.every(x=>origins.includes(x)));
 for(const src of allowed){const full=`https://${originHost}${src}`;assert(proxies.some(x=>x.source===full&&x.token===token&&!x.cookie&&!x.referer),`proxy/auth: ${src}`);assert(!origins.includes(src),`original fetched: ${src}`);}
 for(const src of denied){assert(origins.includes(src),`privacy bypass: ${src}`);assert(!proxies.some(x=>x.source.endsWith(src)),`unexpected proxy: ${src}`);}
 await until(async()=>await evaluate(pg,`[...document.images].length===6&&[...document.images].every(i=>i.complete&&i.naturalWidth>0)`));
-const networkStats=await until(async()=>{const s=await evaluate(sw,`stats()`);return s.compressed>=allowed.length?s:null;});
+const networkStats=await until(async()=>{const s=await stats();return s.compressed>=allowed.length?s:null;});
 assert(networkStats.original>=allowed.length*1000);assert(networkStats.received>=allowed.length*png.length);console.log('Real proxy redirects, headers, mixed query, CSS/iframe and private bypass: OK');
-assert.equal(await evaluate(sw,`(async()=>{const s=Hero.normalize({enabled:true,mode:'block',preserve:true,click:true});await apply(s);currentSettings=s;await api.storage.local.set({settings:s});return (await api.declarativeNetRequest.getDynamicRules()).length})()`),1);
+assert.equal(await save({enabled:true,mode:'block',preserve:true,click:true}),1);
 await pg.send('Page.navigate',{url:`http://fixture.hero.example.com:${fixture.address().port}/`});const dims=await until(async()=>{const r=await evaluate(pg,`(()=>{const i=document.querySelector('#image');return i?.complete&&i.naturalWidth?{w:i.width,h:i.height,n:i.naturalWidth,mark:i.getAttribute('data-hero-placeholder')}:null})()`);return r?.mark==='click'?r:null;});assert.deepEqual(dims,{w:240,h:120,n:300,mark:'click'});assert.equal(requests,0,'original should not be downloaded');
 await evaluate(pg,`document.querySelector('#image').click()`);await until(()=>requests===1);await until(async()=>await evaluate(pg,`document.querySelector('#image').naturalWidth===1`));
-const status=await evaluate(sw,`stats()`);console.log('Real DNR and click restore: OK; redirect counter:',status.blocked);assert(status.blocked>=1,'redirect counter');
-const id=new URL(worker.url).hostname;const p=await fetch(root+'/json/new?'+encodeURIComponent(`chrome-extension://${id}/popup.html`),{method:'PUT'}).then(r=>r.json());ui=await cdp(p.webSocketDebuggerUrl);await until(async()=>await evaluate(ui,`document.querySelector('#enabled')?.checked===true`));console.log('Popup initialization: OK');
+const status=await stats();console.log('Real DNR and click restore: OK; redirect counter:',status.blocked);assert(status.blocked>=1,'redirect counter');
+ui=await openPage(`chrome-extension://${id}/popup.html`);await until(async()=>await evaluate(ui,`document.querySelector('#enabled')?.checked===true`));console.log('Popup initialization: OK');
 // A narrow initial viewport must not shrink the content's intrinsic width.
 for (const width of [190,376]) {
   await ui.send('Emulation.setDeviceMetricsOverride',{width,height:600,deviceScaleFactor:1,mobile:false});
@@ -71,4 +110,4 @@ for (const width of [190,376]) {
 await ui.send('Emulation.clearDeviceMetricsOverride');console.log('Popup intrinsic width and compact layout: OK');
 
 }
-}finally{for(const c of [sw,pg,ui])c?.close();fixture.close();tls.close();if(child.exitCode===null&&child.signalCode===null){const exited=new Promise(r=>child.once('exit',r));child.kill();await exited;}await rm(profile,{recursive:true,force:true});}
+}finally{for(const c of [control,pg,ui])c?.close();fixture.close();tls.close();if(child.exitCode===null&&child.signalCode===null){const exited=new Promise(r=>child.once('exit',r));child.kill();await exited;}await rm(profile,{recursive:true,force:true});}

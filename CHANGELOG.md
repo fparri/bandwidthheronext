@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7 — Browser CI fix
+
+- Corretto il test CDP che selezionava genericamente `background.js` e invocava `apply` fuori dal suo contesto. Identificazione deterministica dell’estensione Linux, verifica di nome, ID e versione, messaggi `get`/`save`/`reset` reali e controllo delle regole installate.
+- Aggiunta regressione mock del salvataggio e del rifiuto regex; gate nativo e fixture HTTPS, privacy, statistiche, blocco e layout invariati.
+- Solo test, documentazione e versione UI; backend PHP API 3 e motore di intercettazione invariati. Il gate Chrome resta da verificare su GitHub.
+
 ## 0.1.6 — Image coverage engine
 
 - Sostituzione delle famiglie regex manuali con grammatica DNR generalizzata e guardie compatte generate da dizionario; tutte le combinazioni dei parametri pubblici noti, incl. ID/versioni in Estesa. Avanzata aggiunge parametri sui soli domini autorizzati.

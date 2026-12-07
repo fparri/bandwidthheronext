@@ -1,4 +1,4 @@
-# Bandwidth Hero Next 0.1.6 — Image coverage engine
+# Bandwidth Hero Next 0.1.7 — Browser CI fix
 
 Personal Data Saver, ispirato a Bandwidth Hero 2.1.4 (licenza MIT originale). Beta tecnica. Manifest V3, JavaScript/HTML/CSS nativi e PHP 8.4+. Nessuna libreria applicativa esterna, database, npm, Composer, bundler o servizio permanente. Node e Python sono utilizzati solo per test e packaging.
 
@@ -55,8 +55,11 @@ node tests/browser.test.mjs       # Node 22+, Chromium/Chrome for Testing, OpenS
 python3 scripts/package.py
 ```
 
-Il test reale del browser e i test GD/DOM/cURL completi non sono stati completati nell'ambiente di preparazione della 0.1.6; vedi [TEST-RESULTS.md](TEST-RESULTS.md). La release resta beta. GitHub Actions deve passare prima di considerare validata la pipeline. Non è stata pubblicata, firmata o distribuita sugli store.
+Il test reale del browser e i test GD/DOM/cURL completi non sono stati completati nell'ambiente di preparazione della 0.1.7; vedi [TEST-RESULTS.md](TEST-RESULTS.md). La release resta beta. GitHub Actions deve passare prima di considerare validata la pipeline. Non è stata pubblicata, firmata o distribuita sugli store.
 
 ## Sorgenti
 
 `extension/` codice WebExtensions comune; `server/` PHP; `scripts/` packaging/test; `tests/` test senza librerie; `.github/workflows/` CI; `LICENSE` MIT originale.
+
+### Aggiornamento 0.1.7
+Correzione del test Chromium: identifica l’estensione dal manifest e dal percorso, usa una pagina di estensione e `chrome.runtime.sendMessage` per salvataggio e statistiche, verifica le regole DNR installate. Nessun aggiornamento PHP necessario (API 3 invariata).
