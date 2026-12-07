@@ -1,0 +1,40 @@
+name: Browser smoke test
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      rules_only:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Download Chrome for Testing (Stable)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 2 https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json -o "$RUNNER_TEMP/chrome.json"
+          url=$(python3 -c 'import json,sys; print(next(x["url"] for x in json.load(open(sys.argv[1]))["channels"]["Stable"]["downloads"]["chrome"] if x["platform"]=="linux64"))' "$RUNNER_TEMP/chrome.json")
+          case "$url" in https://storage.googleapis.com/chrome-for-testing-public/*/linux64/chrome-linux64.zip) ;; *) echo "Unexpected download URL"; exit 1;; esac
+          curl --fail --silent --show-error --location --retry 2 "$url" -o "$RUNNER_TEMP/chrome.zip"
+          unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP/hero-browser"
+          echo "CHROMIUM=$RUNNER_TEMP/hero-browser/chrome-linux64/chrome" >> "$GITHUB_ENV"
+      - name: Real browser DNR, layout and popup tests
+        env:
+          RULES_ONLY: ${{ inputs.rules_only }}
+        run: |
+          if [ "$RULES_ONLY" = true ]; then
+            node tests/browser.test.mjs --rules-only
+          else
+            node tests/browser.test.mjs
+          fi

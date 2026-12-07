@@ -1,0 +1,38 @@
+# Changelog
+
+## 0.1.6 — Image coverage engine
+
+- Sostituzione delle famiglie regex manuali con grammatica DNR generalizzata e guardie compatte generate da dizionario; tutte le combinazioni dei parametri pubblici noti, incl. ID/versioni in Estesa. Avanzata aggiunge parametri sui soli domini autorizzati.
+- HTTP pubblico in Estesa/Avanzata, GIF statiche con riconoscimento strutturale, MIME effettivo, redirect relativi, migliore gestione EXIF e cache. Animazioni conservate; SSRF, DNS pinning, token e CSP invariati.
+- API 3 e cache v3, limite upstream applicato ai miss, motivazione risultato PHP e limiti in diagnostica.
+- Statistiche aggregate, diagnostica originali/escluse, errori 429/413/CSP e rete. Popup compatto preservato.
+- 2.139 URL in due modalità, test parità DNR/JS/PHP, smoke HTTPS locale obbligatorio su GitHub. Non ancora validato end-to-end localmente.
+
+
+## 0.1.5 — DNR Memory Fix
+
+- Divise le regex di reindirizzamento e di esclusione per rispettare il budget RE2 di 2 KiB. Anche Standard poteva essere colpita dalla guardia unica.
+- Copertura Estesa/Avanzata mantenuta per le famiglie principali di parametri; alcune combinazioni miste meno comuni rimangono originali. Nessun allentamento delle guardie per query sconosciute o dati sensibili. PHP invariato (API 2).
+- Errore di attivazione con ID della regola non accettata. Test reale DNR in Chrome for Testing obbligatorio in GitHub Actions prima del packaging; collaudo UI completo sempre disponibile manualmente.
+- UI, configurazione, token e statistiche invariati rispetto alla 0.1.4; nessuna dipendenza runtime nuova.
+
+## 0.1.4 — Popup Layout Fix
+
+- Dimensionamento esplicito del documento popup, senza vincoli circolari basati su viewport.
+- Pannello compatto con scorrimento verticale interno, gerarchia e controlli più leggibili.
+- Spiegazioni dei contatori spostate nella diagnostica; nessuna funzionalità rimossa.
+- Test di regressione del layout. Backend 0.1.3 (API 2) e regole di rete invariati.
+
+## 0.1.3 — Extended Image Coverage (beta tecnica)
+
+- Tre livelli di intercettazione: Standard, Estesa, Avanzata con lista CDN sorgenti.
+- Richieste `image` con URL dinamici e query pubbliche tipizzate, conservazione delle esclusioni, niente bypass delle CSP.
+- Parsing raw della coda `src`: i parametri sorgente non sovrascrivono quelli del compressore; validazione indipendente in PHP e sui redirect.
+- AVIF statiche conservativamente riconosciute, elaborate soltanto se GD le decodifica e il risultato WebP è più piccolo. Contenitori ambigui e animazioni note conservati.
+- Filtro CSS locale opzionale per immagini HTML nella modalità bianco e nero; non altera i contatori.
+- Fallback DOM coerente con la politica di copertura; richiesta ripristino a tutti i frame raggiungibili.
+- Popup compatto, controllo di copertura, diagnostica espandibile, ricarica esplicita, impostazioni raggruppate; helper UI nativi condivisi. CSS ripulito e sorgenti UI formattati.
+- API 2, chiavi cache v2; backend compatibile con richiesta Standard precedente. Token e formato statistiche invariati.
+- Test di parità JS/PHP/DNR, isolamento parametri raw, cache fixture HTTP dinamica, contenitori AVIF e contratto UI. Workflow manuale aggiuntivo per Chrome for Testing.
+
+La release richiede ancora il collaudo completo GD/DOM/cURL su GitHub e su un hosting reale, oltre ai browser Chromium e Firefox. Non è stata pubblicata sugli store.

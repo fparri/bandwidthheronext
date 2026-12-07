@@ -6,7 +6,12 @@ on:
 permissions:
   contents: read
 jobs:
+  browser-rules:
+    uses: ./.github/workflows/browser-smoke.yml
+    with:
+      rules_only: false
   build:
+    needs: browser-rules
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -1,0 +1,35 @@
+'use strict';
+// Native Node test: exercise the background handlers with a minimal WebExtensions mock.
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const handlers={};
+const on=name=>({addListener:fn=>{handlers[name]=fn;}});
+const db={settings:{enabled:true,mode:'compress',server:'https://example.com/hero/index.php',token:'a'.repeat(64)}};
+const chrome={runtime:{getURL:p=>'chrome-extension://test/'+p,onInstalled:on('installed'),onStartup:on('startup'),onMessage:on('message')},tabs:{onRemoved:on('removed'),onUpdated:on('updated')},webRequest:{onBeforeRedirect:on('redirect'),onCompleted:on('completed'),onErrorOccurred:on('error')},storage:{local:{get:async k=>({[k]:db[k]}),set:async o=>Object.assign(db,o)}}};
+let response=new Response(new Uint8Array(100),{headers:{'X-Hero-Original':'1000','X-Hero-Result':'100','Content-Type':'image/webp','X-Hero-Cache':'MISS'}});
+let lastFetch;
+const ctx=vm.createContext({chrome,console,URL,AbortSignal,TextEncoder,setTimeout,clearTimeout,fetch:async(url,opts)=>{lastFetch={url,opts};return response;}});
+for(const f of ['core.js','background.js'])vm.runInContext(fs.readFileSync('extension/'+f,'utf8'),ctx);
+const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension://test/options.html'},resolve));
+(async()=>{
+ const url='https://cdn.example.net/photo.jpg';
+ let r=await message({type:'image-test',url});assert.equal(r.ok,true);assert.equal(r.original,1000);assert.equal(r.received,100);assert.equal(r.mime,'image/webp');assert.equal(lastFetch.opts.credentials,'omit');assert.equal(lastFetch.opts.redirect,'error');assert.equal(lastFetch.opts.headers['X-Hero-Token'],'a'.repeat(64));assert.equal(db.stats,undefined);
+ response=new Response(JSON.stringify({error:'Origine non disponibile'}),{status:502});r=await message({type:'image-test',url});assert.equal(r.ok,false);assert.match(r.error,/HTTP 502/);
+ response=new Response(new Uint8Array(101),{headers:{'X-Hero-Original':'1000','X-Hero-Result':'100','Content-Type':'image/webp'}});r=await message({type:'image-test',url});assert.equal(r.ok,false);assert.match(r.error,/incoerente/);
+ const proxy=lastFetch.url;
+ handlers.redirect({redirectUrl:proxy});
+ handlers.completed({url:proxy,statusCode:200,responseHeaders:[{name:'X-Hero-Original',value:'1000'},{name:'X-Hero-Result',value:'100'}]});
+ handlers.completed({url:proxy,statusCode:200,responseHeaders:[{name:'X-Hero-Original',value:'100'},{name:'X-Hero-Result',value:'100'}]});
+ handlers.completed({url:proxy,statusCode:200,fromCache:true});
+ handlers.completed({url:proxy,statusCode:401});
+ handlers.completed({url:proxy,statusCode:200});
+ handlers.error({url:proxy});
+ handlers.completed({url:'https://other.example.net/photo.jpg',statusCode:200,tabId:1,method:'GET'});
+ handlers.completed({url:'https://other.example.net/photo.jpg?token=abc',statusCode:200,tabId:1,method:'GET'});
+ handlers.completed({url:proxy,statusCode:429});
+ handlers.completed({url:proxy,statusCode:413});
+ r=await message({type:'get'});assert.equal(r.stats.attempted,1);assert.equal(r.stats.original,1100);assert.equal(r.stats.received,200);assert.equal(r.stats.compressed,1);assert.equal(r.stats.unchanged,1);assert.equal(r.stats.cached,1);assert.equal(r.stats.errors,4);assert.equal(r.stats.rateLimited,1);assert.equal(r.stats.tooLarge,1);assert.equal(r.stats.direct,1);assert.equal(r.stats.skipped,1);assert.equal(r.stats.missingHeaders,1);
+ await message({type:'reset'});r=await message({type:'get'});assert.equal(r.stats.attempted,0);assert.equal(r.stats.original,0);assert.equal(r.stats.errors,0);
+ console.log('Background image diagnostics (mocked WebExtensions): OK');
+})().catch(e=>{console.error(e);process.exitCode=1;});

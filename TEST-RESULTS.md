@@ -1,16 +1,23 @@
-# Verifiche svolte — 0.1.1
+# Bandwidth Hero Next 0.1.6 — Test eseguiti e limiti
 
-- Corretto il flag non supportato `LIBXML_NOWARNING` in `Dom\HTMLDocument::createFromString()` (errore ValueError riportato da GitHub Actions su 0.1.0). Rimane `LIBXML_NOERROR`.
-- Aggiunto un test HTML5 con chiusura implicita dei paragrafi. Il test HTML Lite originale e `--full` restano obbligatori in CI.
-- Rieseguiti localmente: sintassi PHP/JS, JS core, sicurezza/cache PHP, test HTTP locali: PASS. GD/DOM: SKIP (moduli assenti); cURL non disponibile. Nessun test completo DOM effettuato localmente.
-- Il log GitHub fornito dall'utente per 0.1.0 conferma GD: OK e JS core: OK; il test DOM si interrompeva con il flag non valido. La CI 0.1.1 deve ancora essere eseguita.
+Ambiente locale: Node.js 22.16.0, PHP CLI 8.4.24, Chromium soggetto a restrizioni di installazione estensioni, RE2 locale. Nessuna libreria aggiunta al runtime. Test eseguiti sul sorgente reale della 0.1.6.
 
-## Verifiche e limiti della versione precedente
+| Verifica | Esito |
+|---|---|
+| `bash scripts/test.sh` | PASS (moduli opzionali locali esclusi) |
+| Sintassi JS/PHP | PASS |
+| Fixture copertura, isolamento parametri proxy, protezioni URL | PASS |
+| 2.139 URL generate × Estesa/Avanzata: valutazione priorità DNR simulata, JavaScript e validazione PHP indipendente | PASS |
+| Compilazione locale RE2 delle 118 espressioni in Avanzata con dominio autorizzato, budget 2.048 byte | PASS (non sostituisce isRegexSupported di Chromium) |
+| Statistiche, batching, contatori dirette/escluse, errori 429/413, reset | PASS con API WebExtensions simulate |
+| Contratto UI e dimensionamento CSS statico | PASS |
+| Sicurezza URL/IP, cache, limiti, parsing GIF statiche/animate, struttura AVIF, redirect relativi | PASS |
+| HTTP PHP locale, autenticazione, metodi, intestazioni immagini con fixture cache, isolamento rate-limit cache hit | PASS |
+| GD WebP/GIF/AVIF, DOM HTML5, recupero cURL reale | NON ESEGUITI: moduli PHP non disponibili localmente |
+| `node tests/browser.test.mjs` | NON COMPLETATO: timeout nel reperimento del service worker dell'estensione nel Chromium locale |
+| Chrome for Testing con fixture HTTPS reale e proxy simulato | Predisposto come gate GitHub Actions, non eseguito con successo localmente |
+| Firefox reale, hosting utente e sito ANSA | NON TESTATI |
 
+Il test reale del browser effettua richieste a due host di test mappati a loopback, verifica le richieste effettive al proxy, l'header token, l'assenza di cookie/referer, le esclusioni, le statistiche, gli sfondi CSS e gli iframe; il backend PHP è verificato separatamente. La deroga certificato vale esclusivamente per il browser di test con fixture locale. Il progetto non modifica CSP dei siti. Non viene promesso il 100% di copertura, né una percentuale di miglioramento su ANSA senza misurazioni reali.
 
-Ambiente locale: PHP 8.4.24, Node 22.16.0, Chromium 144.0.7559.96.
-
-- PASS: sintassi di tutti i JS e PHP; unit test JS (normalizzazione, regole, regex, dominio, profili); test PHP IP/URL, rate limit, cache (scrittura, lettura, TTL, quota, purge); test HTTP locale (401, 405, check, purge, rifiuto URL non valida); integrità e checksum ZIP.
-- SKIP: GD WebP, DOM HTMLDocument e download cURL reali: moduli assenti nella PHP CLI locale. GitHub Actions configura moduli e usa `--full` per rendere obbligatori i test GD e DOM e la presenza di cURL/EXIF. Il fetch da siti pubblici non è coperto da test automatico end-to-end.
-- BLOCKED: smoke test Chromium: il log riporta `Loading of unpacked extensions is disabled by the administrator`. Non è stata verificata la validità delle regole in un browser reale, il ripristino o il contatore dei redirect. Il test è incluso e può essere lanciato su Chromium non soggetto a tale policy. Firefox e gli altri browser non sono stati testati.
-- NON ESEGUITI: workflow su GitHub, hosting reale, firma/store, audit sicurezza indipendente o WCAG. Usare come beta tecnica e provare su pochi domini pubblici prima di estendere l'uso.
+Prima di considerare stabile la release: workflow GitHub interamente verde, poi prova sull'hosting API 3 e siti reali, confrontando i nuovi contatori e la scheda Rete. Verifica anche Firefox, se utilizzato. La versione è una beta tecnica.

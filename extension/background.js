@@ -3,11 +3,30 @@ if(typeof importScripts==='function')importScripts('core.js');
 const api=globalThis.browser||chrome;
 let queue=Promise.resolve();
 const serial=fn=>{const p=queue.then(fn);queue=p.catch(console.error);return p;};
-const settings=async()=>Hero.normalize((await api.storage.local.get('settings')).settings);
-const stats=async()=>({...Hero.empty,...(await api.storage.local.get('stats')).stats});
-async function add(delta){const s=await stats();for(const [k,v] of Object.entries(delta))if(k in Hero.empty&&Number.isSafeInteger(v)&&v>=0)s[k]+=v;await api.storage.local.set({stats:s});}
+let currentSettings;
+const settings=async()=>currentSettings??=Hero.normalize((await api.storage.local.get('settings')).settings);
+let pending={},flushTimer=null;
+async function flushStats(){
+ if(flushTimer!==null){clearTimeout(flushTimer);flushTimer=null;}
+ if(!Object.keys(pending).length)return;
+ const delta=pending;pending={};const s={...Hero.empty,...(await api.storage.local.get('stats')).stats};
+ for(const [k,v] of Object.entries(delta))s[k]=['lastHttp','lastNetworkError','lastReason'].includes(k)?v:s[k]+v;
+ try{await api.storage.local.set({stats:s});}catch(e){for(const [k,v] of Object.entries(delta))if(!['lastHttp','lastNetworkError','lastReason'].includes(k))pending[k]=(pending[k]||0)+v;throw e;}
+}
+const stats=async()=>{await flushStats();return {...Hero.empty,...(await api.storage.local.get('stats')).stats};};
+function add(delta,lastHttp,reason,networkError){
+ for(const [k,v] of Object.entries(delta))if(k in Hero.empty&&Number.isSafeInteger(v)&&v>=0)pending[k]=(pending[k]||0)+v;
+ if(Number.isInteger(lastHttp)&&lastHttp>=0&&lastHttp<=599)pending.lastHttp=lastHttp;
+ if(typeof reason==='string'&&/^[a-z0-9-]{1,40}$/.test(reason))pending.lastReason=reason;
+ if(typeof networkError==='string'&&/^[a-z0-9_:. -]{1,100}$/i.test(networkError))pending.lastNetworkError=networkError;
+ if(flushTimer===null)flushTimer=setTimeout(()=>{serial(flushStats);},250);
+}
 async function clearOverrides(tabId){const rules=await api.declarativeNetRequest.getSessionRules();const ids=rules.filter(r=>tabId===undefined||r.condition.tabIds?.includes(tabId)).map(r=>r.id);if(ids.length)await api.declarativeNetRequest.updateSessionRules({removeRuleIds:ids});}
-async function apply(s){const old=await api.declarativeNetRequest.getDynamicRules();const next=Hero.rules(s);for(const r of next){const result=await api.declarativeNetRequest.isRegexSupported({regex:r.condition.regexFilter,isCaseSensitive:false,requireCapturing:r.action.type==='redirect'&&!!r.action.redirect.regexSubstitution});if(!result.isSupported)throw Error('Regola non supportata: '+result.reason);}
+async function apply(s){
+ const old=await api.declarativeNetRequest.getDynamicRules(),next=Hero.rules(s);
+ const checks=await Promise.all(next.map(r=>api.declarativeNetRequest.isRegexSupported({regex:r.condition.regexFilter,isCaseSensitive:false,requireCapturing:r.action.type==='redirect'&&!!r.action.redirect.regexSubstitution})));
+ const bad=checks.findIndex(r=>!r.isSupported);
+ if(bad>=0)throw Error(`Regola ${next[bad].id} non supportata dal browser (${checks[bad].reason||'motivo non disponibile'}). Cambia copertura o aggiorna il browser.`);
  await api.declarativeNetRequest.updateDynamicRules({removeRuleIds:old.map(r=>r.id),addRules:next});
  await api.action.setBadgeText({text:s.enabled?'ON':''});await api.action.setBadgeBackgroundColor({color:'#0d766e'});}
 const init=()=>serial(async()=>{await apply(await settings());});
@@ -16,20 +35,35 @@ api.tabs.onRemoved.addListener(id=>{serial(()=>clearOverrides(id));});
 api.tabs.onUpdated.addListener((id,change)=>{if(change.status==='loading')serial(()=>clearOverrides(id));});
 function isPage(sender){return !!sender.tab&&/^https?:/.test(sender.url||'');}
 async function allow(tabId,url){const u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.href.length>1800)throw Error('URL non supportato');u.hash='';const regex='^'+Hero.esc(u.href)+'$';const check=await api.declarativeNetRequest.isRegexSupported({regex,isCaseSensitive:true});if(!check.isSupported)throw Error('URL troppo complesso');const rules=await api.declarativeNetRequest.getSessionRules();if(rules.some(r=>r.condition.tabIds?.includes(tabId)&&r.condition.regexFilter===regex))return;let id=100;const used=new Set(rules.map(r=>r.id));while(used.has(id))id++;if(rules.length>=500)throw Error('Troppe eccezioni temporanee: ricarica la pagina');await api.declarativeNetRequest.updateSessionRules({addRules:[{id,priority:100,action:{type:'allow'},condition:{tabIds:[tabId],resourceTypes:['image'],regexFilter:regex,isUrlFilterCaseSensitive:true}}]});}
+async function imageTest(s,source){
+ const url=Hero.imageRequest(s,source);
+ const r=await fetch(url,{headers:{'X-Hero-Token':s.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
+ if(!r.ok){let msg='';try{const data=await r.json();if(typeof data.error==='string')msg=' · '+data.error.slice(0,200);}catch{}throw Error(`Server HTTP ${r.status}${msg}`);}
+ const sizes=Hero.imageSizes(r.headers.get('X-Hero-Original'),r.headers.get('X-Hero-Result'));
+ const mime=(r.headers.get('Content-Type')||'').split(';')[0];
+ if(!sizes||!/^image\/(jpeg|png|webp|avif|gif)$/.test(mime))throw Error('Risposta senza intestazioni immagine valide.');
+ if(sizes.received>32*1024*1024)throw Error('Risposta troppo grande per il test.');
+ const reader=r.body?.getReader();if(!reader)throw Error('Risposta vuota');let length=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>sizes.received)throw Error('Dimensione risposta incoerente.');}}finally{await reader.cancel().catch(()=>{});}
+ if(length!==sizes.received)throw Error('Dimensione risposta incoerente.');
+ return {...sizes,mime,reason:r.headers.get('X-Hero-Reason')||'—',cache:r.headers.get('X-Hero-Cache')||'—'};
+}
 async function serverCall(s,op,source){if(!s.server||!s.token)throw Error('Configura prima il server HTTPS e il token');const url=new URL(s.server);url.searchParams.set('op',op);if(source)url.searchParams.set('url',source);const r=await fetch(url,{headers:{'X-Hero-Token':s.token},method:op==='purge'?'POST':'GET',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error(`Server HTTP ${r.status}`);const text=await r.text();if(text.length>1000000)throw Error('Risposta troppo grande');return {data:JSON.parse(text),length:new TextEncoder().encode(text).length};}
 api.runtime.onMessage.addListener((m,sender,reply)=>{
  if(!m||typeof m.type!=='string')return false;
  const page=isPage(sender);const trusted=typeof sender.url==='string'&&sender.url.startsWith(api.runtime.getURL(''));
  if(!page&&!trusted)return false;
- if(page&&!['page','allow'].includes(m.type))return false;
+ if(page&&!['page','allow','csp'].includes(m.type))return false;
  serial(async()=>{
   const s=await settings();
   switch(m.type){
    case 'get':return {settings:s,stats:await stats()};
-   case 'page':{const h=Hero.host(sender.url);return {active:s.enabled&&!Hero.matches(h,s.excluded)&&(!s.only.length||Hero.matches(h,s.only)),mode:s.mode,preserve:s.preserve,click:s.click,proxyHost:Hero.host(s.server),proxyReady:!!(s.server&&s.token),excluded:[...s.excluded,'localhost','local','internal','lan','home','test','invalid']};}
-   case 'save':{const next=Hero.normalize(m.settings);await apply(next);await clearOverrides();await api.storage.local.set({settings:next});return {settings:next};}
-   case 'reset':await api.storage.local.set({stats:{...Hero.empty}});return {};
-   case 'allow':if(!page)throw Error('Solo dalla pagina');if(!s.enabled) return {};await allow(sender.tab.id,m.url);return {};
+   case 'page':{const h=Hero.host(sender.url);return {active:s.enabled&&!Hero.matches(h,s.excluded)&&(!s.only.length||Hero.matches(h,s.only)),mode:s.mode,coverage:s.coverage,advancedDomains:s.advancedDomains,grayDisplay:s.grayDisplay,preserve:s.preserve,click:s.click,proxyHost:Hero.host(s.server),proxyReady:!!(s.server&&s.token),excluded:[...s.excluded,...Hero.localDomains]};}
+   case 'save':{const next=Hero.normalize(m.settings);await apply(next);await clearOverrides();await api.storage.local.set({settings:next});currentSettings=next;return {settings:next};}
+   case 'reset':if(flushTimer!==null)clearTimeout(flushTimer);flushTimer=null;pending={};await api.storage.local.set({stats:{...Hero.empty}});return {};
+   case 'allow':if(!page)throw Error('Solo dalla pagina');if(!s.enabled) return {};await allow(sender.tab.id,m.url);if(m.fallback===true&&['compress','gray'].includes(s.mode))await add({fallback:1});return {};
+   case 'csp':if(page&&s.enabled&&['compress','gray'].includes(s.mode))add({csp:1});return {};
+   case 'image-test':return await imageTest(m.settings?Hero.normalize(m.settings):s,m.url);
    case 'check':return (await serverCall(m.settings?Hero.normalize(m.settings):s,'check')).data;
    case 'purge':return (await serverCall(s,'purge')).data;
    case 'reader':{const {data,length}=await serverCall(s,'html',m.url);await add({html:1,htmlOriginal:Number(data.originalBytes)||0,htmlResult:length});return data;}
@@ -38,10 +72,34 @@ api.runtime.onMessage.addListener((m,sender,reply)=>{
  }).then(data=>reply({ok:true,...data}),e=>reply({ok:false,error:String(e.message||e)}));return true;
 });
 const filter={urls:['http://*/*','https://*/*'],types:['image']};
-api.webRequest.onBeforeRedirect.addListener(d=>{if(d.redirectUrl===api.runtime.getURL('placeholder.svg')||d.redirectUrl===api.runtime.getURL('blank.svg'))serial(()=>add({blocked:1}));},filter);
+const isProxy=(s,url)=>!!s.server&&typeof url==='string'&&url.startsWith(s.server+'?op=image&');
+api.webRequest.onBeforeRedirect.addListener(d=>{
+ if(d.redirectUrl===api.runtime.getURL('placeholder.svg')||d.redirectUrl===api.runtime.getURL('blank.svg'))serial(()=>add({blocked:1}));
+ else serial(async()=>{if(isProxy(await settings(),d.redirectUrl))await add({attempted:1});});
+},filter);
+function inScope(s,d){
+ if(!s.enabled||!['compress','gray'].includes(s.mode)||!s.server||!s.token||d.tabId<0||d.method&&d.method!=='GET')return false;
+ const initiator=Hero.host(d.initiator||d.documentUrl||d.originUrl||'');
+ const excluded=[...s.excluded,...Hero.localDomains,Hero.host(s.server)];
+ return !Hero.matches(initiator,excluded)&&!Hero.matches(Hero.host(d.url),excluded)&&(!s.only.length||Hero.matches(initiator,s.only));
+}
 api.webRequest.onCompleted.addListener(d=>{
- if(d.fromCache||d.statusCode!==200)return;
- const headers=Object.fromEntries((d.responseHeaders||[]).map(h=>[h.name.toLowerCase(),h.value]));
- if(!headers['x-hero-original']||!headers['x-hero-result'])return;
- serial(async()=>{const s=await settings();if(!s.server||!d.url.startsWith(s.server+'?op=image&'))return;const a=Number(headers['x-hero-original']),b=Number(headers['x-hero-result']);if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<=0||b<=0||b>a)return;await add({original:a,received:b,compressed:Number(b<a),unchanged:Number(b===a)});});
+ serial(async()=>{
+  const s=await settings();
+  if(!isProxy(s,d.url)){
+    if(inScope(s,d)){
+      const permitted=!!Hero.imageScope(d.url,s.coverage,s.advancedDomains);
+      add({[permitted?'direct':'skipped']:1,...(d.fromCache?{originalCache:1}:{})});
+    }
+    return;
+  }
+  if(d.statusCode!==200&&d.statusCode!==304){add({errors:1,...(d.statusCode===429?{rateLimited:1}:{}),...(d.statusCode===413?{tooLarge:1}:{})},d.statusCode);return;}
+  if(d.fromCache||d.statusCode===304){add({cached:1},d.statusCode);return;}
+  const headers=Object.fromEntries((d.responseHeaders||[]).map(h=>[h.name.toLowerCase(),h.value]));
+  const sizes=Hero.imageSizes(headers['x-hero-original'],headers['x-hero-result']);
+  if(!sizes){add({missingHeaders:1},d.statusCode);return;}
+  const reason=headers['x-hero-reason'];
+  add({...sizes,...(sizes.unchanged&&reason&&reason!=='no-gain'?{unchangedFormat:1}:{})},d.statusCode,reason);
+ });
 },filter,['responseHeaders']);
+api.webRequest.onErrorOccurred.addListener(d=>{serial(async()=>{if(isProxy(await settings(),d.url))add({errors:1},0,undefined,d.error);});},filter);

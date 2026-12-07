@@ -1,44 +1,62 @@
-# Bandwidth Hero Next
+# Bandwidth Hero Next 0.1.6 — Image coverage engine
 
-**Personal Data Saver** — riscrittura essenziale, ispirata a Bandwidth Hero 2.1.4 (MIT, copyright Anatoliy Yastreb). Versione 0.1.1 beta tecnica. PHP 8.4+, Manifest V3, HTML/CSS/JavaScript nativi. Nessuna libreria applicativa, database, bundler, npm o Composer. Python e Node servono soltanto a packaging/test, non all'installazione. Icona originale e licenza conservate.
+Personal Data Saver, ispirato a Bandwidth Hero 2.1.4 (licenza MIT originale). Beta tecnica. Manifest V3, JavaScript/HTML/CSS nativi e PHP 8.4+. Nessuna libreria applicativa esterna, database, npm, Composer, bundler o servizio permanente. Node e Python sono utilizzati solo per test e packaging.
 
-## Cosa fa
+## Aggiornamento dalla 0.1.5 (o precedente)
 
-- Modalità Originali, Comprimi, Scala di grigi, Blocca; WebP solo se più piccolo, ridimensionamento proporzionale, profili e parametri personalizzati. GIF, APNG, WebP animato, AVIF conservati; SVG/ICO e URL con query esclusi dalla compressione automatica. Scala di grigi solo se il risultato è più piccolo.
-- Blocco prima del download tramite DNR, segnaposto SVG locali, mantiene width/height o CSS definiti, fallback intrinseco 300×150; spazio riducibile, ripristino con clic o per tutte le immagini HTML della pagina principale (non sfondi CSS). Caricamento originale su errore per elementi img intercettabili; nessuna modifica alle CSP. Responsive srcset/picture vengono fissati al candidato corrente durante il ripristino.
-- Blocco opzionale di richieste audio/video e font web. Non garantisce blocco di stream veicolati da fetch/XHR/Media Source, data/blob o immagini create da service worker. Nessuna manipolazione di JS/CSS altrui.
-- Contatori locali persistenti e reset. Risparmio misurato come differenza tra payload immagine originario ricevuto dal proxy e payload restituito, **non** fatturazione della rete: overhead HTTP/TLS, compressione HTTP originaria, cache browser e cache del sito non sono attribuibili con esattezza. Le immagini bloccate sono contate se l'evento di redirect è osservabile (non stimiamo byte ignoti). HTML Lite conta separatamente byte di origine decodificati e JSON prima di gzip. Nessuna stima inventata; richieste da cache browser escluse quando rilevate. Un reset non annulla richieste in corso.
-- HTML Lite su richiesta: scarica pagina pubblica dal server e restituisce testo selezionato in JSON con gzip quando disponibile. Nessun script, immagine, cookie, form o navigazione interattiva; non è compressione trasparente di pagine HTML. Gzip/Brotli/Zstd delle pagine originali restano gestiti dal browser e dal sito.
-- Cache server (TTL 7 giorni, 250 MiB, GC 15 min di attività, svuotamento manuale), diagnostica, HTTPS e token. Elenco siti esclusi/consentiti; backup JSON senza token. UI italiana, light/dark automatica, font di sistema, controlli nativi con focus visibile. Non è stata certificata WCAG.
+1. **Aggiorna prima il motore PHP** con i file del nuovo ZIP. Preserva `config.php`, token e directory cache. Il nuovo motore accetta anche le richieste Standard precedenti.
+2. Estrai lo ZIP dell'estensione nella stessa cartella dell'installazione esistente; ricaricala in `chrome://extensions` o nel gestore del browser. Conservando la cartella/ID, impostazioni e statistiche rimangono disponibili.
+3. In Impostazioni, Verifica connessione: deve indicare **API 3**. Seleziona **Estesa** nel popup, attiva e ricarica una pagina pubblica con Ctrl+F5. Le impostazioni di copertura già salvate sono preservate. Svuota la cache server se vuoi recuperare lo spazio delle vecchie chiavi v2 (la v3 non le riutilizza).
+4. Per verificare la compressione effettiva, usa Comprimi oppure disattiva il filtro visivo locale in modalità Bianco e nero. Il filtro CSS non implica un risparmio di banda.
 
-## Installa direttamente
+## Funzioni
 
-1. Chrome/Edge/Brave/Opera/Vivaldi: estrai `bandwidth-hero-chromium.zip` in una cartella. Apri `chrome://extensions` (o equivalente), abilita Modalità sviluppatore, seleziona Carica estensione non pacchettizzata e scegli la cartella che contiene `manifest.json`. Verifica che il browser/policy consenta installazioni locali. Per gli altri browser Chromium la compatibilità va verificata.
-2. Firefox: estrai `bandwidth-hero-firefox.zip`, apri `about:debugging#/runtime/this-firefox`, Carica componente aggiuntivo temporaneo e scegli manifest.json. La modalità temporanea termina al riavvio; l'installazione permanente sulla versione standard richiede firma Mozilla. Verifica e concedi permessi host. Il manifest richiede Firefox 140+; i dati web vengono trasferiti al server personale se si abilita la compressione.
-3. Il risparmio parte disattivato. Per bloccare immagini/font/media non serve PHP. Per la compressione e HTML Lite segui [SERVER.md](SERVER.md), configura l'endpoint, verifica connessione e salva. Ricarica le pagine dopo modifiche di impostazione. Il token è locale e non incluso nell'export.
+- Originali, Comprimi, Bianco e nero, Blocca; profili di qualità e ridimensionamento proporzionale; WebP restituito solo se più piccolo. JPEG, PNG, WebP, GIF statiche e AVIF statiche riconosciute (AVIF opzionale in GD). Animazioni note e AVIF/GIF ambigui conservati. SVG/ICO riconoscibili non reindirizzati. I limiti dei pixel e di memoria evitano decodifiche troppo onerose: se la risorsa raster è stata già scaricata, il motore può restituirla invariata.
+- Blocco prima del download con segnaposto SVG locale e recupero singola immagine/contenuto della pagina. Dimensioni conservate se definite da HTML/CSS; non si possono conoscere esattamente quelle intrinseche delle immagini non scaricate. Ripristino su errore per elementi img raggiungibili, non garantito per background CSS. Blocco opzionale di media/font, non di ogni stream via fetch/XHR.
+- HTML Lite su richiesta: testo selezionato di una pagina pubblica, restituito in JSON con gzip quando disponibile. Non è un proxy HTML trasparente. Il browser negozia già gzip/Brotli/Zstd con i siti.
+- Statistiche locali persistenti e reset. I byte risparmiati sono la differenza tra payload originario ricevuto dal proxy e payload restituito, **non** la fatturazione della rete: overhead, cache e compressione HTTP originaria non sono misurati esattamente. Le immagini bloccate si contano quando osservabili; i byte ignoti non si stimano. Il filtro CSS in bianco e nero non produce risparmio. Le richieste osservate durante un reset possono arrivare dopo il reset. Le statistiche vengono raggruppate per ridurre le scritture locali; una chiusura improvvisa può perdere gli ultimi eventi non salvati.
+- UI italiana, popup 376 px, dark/light automatici, componenti nativi con focus visibile, diagnostica espandibile, configurazione JSON senza token. Cache privata su file (TTL 7 giorni, quota 250 MiB, GC durante le richieste). Diagnostica PHP e test diretto del compressore.
 
-## GitHub Actions
+## Copertura: nuovo motore generalizzato
 
-Estrai lo ZIP sorgente, carica **tutto il contenuto**, inclusa `.github/`, nella radice di un repository GitHub (il caricamento tramite Git è consigliato per i file nascosti). Poi Actions → **Validate and package** → Run workflow (oppure push). Il workflow verifica JS/PHP, test unitari, HTTP locale e moduli PHP completi; genera i tre ZIP e SHA256SUMS.txt nell'artifact `bandwidth-hero-next`. Non pubblica sugli store né crea automaticamente release; non richiede secret. Le azioni di CI sono le sole dipendenze operative di build; nessuna nel runtime. Il setup PHP è una action di terze parti consolidata. Il workflow usa tag major, per un repository ad alto rischio fissali a SHA verificati.
+Il tipo di risorsa `image` classificato dal browser è il segnale principale. Non si tenta più di enumerare a mano combinazioni di parametri CDN. Una regola strutturale DNR intercetta le immagini; piccole guardie di priorità superiore, generate da un dizionario finito, fanno passare direttamente le URL non ammesse. PHP valida indipendentemente l'URL prima del download. Ogni espressione rispetta il limite RE2 del browser secondo i test locali; la CI verifica anche la compilazione nativa di Chrome.
+
+| Modalità | Copertura |
+|---|---|
+| Standard | File raster HTTPS con suffisso, senza query. |
+| Estesa | Risorse image HTTP(S) pubbliche, anche senza estensione, con tutte le combinazioni dei nomi e valori pubblici riconosciuti. Consigliata per siti pubblici. |
+| Avanzata | Estesa più nomi CDN aggiuntivi solo sui domini esplicitamente autorizzati. Se nessuna CDN è configurata equivale a Estesa. |
+
+Esempio ora ammesso in Estesa: `https://cdn.esempio.it/photo?id=123&v=42&width=800&format=webp&fit=scale&auto=format,compress&dpr=1.5`. Il dizionario consente parametri di dimensione, qualità, formato, crop, versione e identificativi numerici, con valori numerici brevi (anche decimali o liste) o parole pubbliche note. Avanzata aggiunge ad esempio `rect`, `orient`, `trim`, `pad`, `scale`, `zoom`. I valori sono una grammatica di trasporto, non la validazione della semantica di ogni CDN: un parametro valido per noi può non essere riconosciuto dall'origine.
+
+URL con parametri sconosciuti, firme, credenziali, query codificate, valori arbitrari, percorsi privati/tracking riconoscibili, host locali riconoscibili e URL non HTTP(S) non vengono intenzionalmente inoltrati. Non si può determinare se ogni URL è pubblica: anche un ID numerico o una path possono essere sensibili. Configura i domini consentiti nelle Impostazioni, escludi servizi autenticati, webmail, home banking e intranet. Non usare il proxy su dati riservati. Il server valida DNS e IP pubblici e fissa l'IP ad ogni hop; il token non è nella query. L'hosting può registrare gli URL nei log.
+
+### Diagnostica
+
+Il popup separa: tentativi di redirect, escluse dalla politica, originali dirette (incl. ripristini), originali da cache, compresse/invariate, limiti/formati, cache proxy, HTTP 413/429, CSP osservate, errori di rete e ultimo motivo PHP. Sono contatori di eventi osservabili, non conteggi esaustivi o mutuamente esclusivi. Nessun URL o token è registrato nei contatori. Il pulsante Prova compressione immagine interroga lo stesso endpoint, ma non dimostra l'intercettazione su una pagina e non incrementa le statistiche di navigazione. API 3 mostra i limiti configurati. Un errore 429 frequente indica che il limite delle richieste a monte può essere troppo basso per il sito; non aumentarlo indiscriminatamente su hosting condiviso.
+
+### Limiti reali
+
+Chrome MV3 usa DNR e non offre a un'estensione ordinaria la riscrittura generale del body HTTP. La copertura è limitata a richieste di rete classificate `image`: fetch/XHR generici, blob/data URL, canvas e risposte generate dal service worker/CacheStorage non sono intercettati in generale. Le CSP dei siti non vengono rimosse; CORS, protezione hotlink, login, iframe, estensioni concorrenti e cache possono ridurre la copertura. La lista `only` opera sul dominio iniziatore, quindi iframe terzi possono rimanere esclusi. Le immagini già ottimizzate o animate possono restare invariate. GIF statiche sono decodificate solo dopo controllo strutturale; PHP GD può perdere metadati e profili colore. Il server usa banda e CPU per recuperare gli originali: il risparmio riguarda il client. Il progetto non è un audit di sicurezza indipendente o un prodotto certificato.
+
+## Installazione
+
+Chrome/Edge/Brave: estrai `bandwidth-hero-chromium.zip`, apri `chrome://extensions`, attiva Modalità sviluppatore, carica la cartella con `manifest.json`. Firefox 140+: estrai `bandwidth-hero-firefox.zip`, apri `about:debugging#/runtime/this-firefox`, carica temporaneamente `manifest.json`; per installazione permanente standard serve firma Mozilla. Il blocco locale funziona anche senza server. Per PHP vedi [SERVER.md](SERVER.md). Il risparmio è inizialmente disattivato.
+
+## GitHub Actions e test
+
+Carica tutto il contenuto dello ZIP sorgente, inclusa `.github/`, nella radice di un repository GitHub. Actions → **Validate and package**. Il workflow esegue prima lo smoke test Chrome for Testing (regole native e fixture locale HTTPS con redirect reali, header di autenticazione, query miste, CSS/iframe, esclusioni, blocco e popup), poi PHP 8.4 con moduli, JavaScript, parità DNR/JS/PHP e test HTTP, e pubblica i tre ZIP con SHA256 nell'artifact `bandwidth-hero-next`. Lo smoke test è anche avviabile separatamente. La fixture usa un certificato effimero di test e un proxy simulato in loopback, non il tuo hosting; le deroghe TLS valgono solo nel processo browser di test, mai nel prodotto. Non richiede secret né pubblica automaticamente sugli store. Nessuna libreria di automazione aggiuntiva.
 
 ```bash
-# Dalla radice del progetto, per build locale (stdlib Python)
-python3 scripts/package.py
-# Test locali; --full rende obbligatori GD, DOM, cURL ed EXIF
-bash scripts/test.sh --full
+bash scripts/test.sh             # test disponibili nell'ambiente locale
+bash scripts/test.sh --full      # obbliga GD e DOM
 python3 tests/http.test.py
-# Smoke test opzionale con Chromium non soggetto a policy di blocco delle estensioni,
-# Node 22+, CHROMIUM=/percorso/binario se necessario:
-node tests/browser.test.mjs
+node tests/browser.test.mjs       # Node 22+, Chromium/Chrome for Testing, OpenSSL
+python3 scripts/package.py
 ```
 
-## Limiti tecnici importanti
+Il test reale del browser e i test GD/DOM/cURL completi non sono stati completati nell'ambiente di preparazione della 0.1.6; vedi [TEST-RESULTS.md](TEST-RESULTS.md). La release resta beta. GitHub Actions deve passare prima di considerare validata la pipeline. Non è stata pubblicata, firmata o distribuita sugli store.
 
-- Il modello comune DNR è preferito a due motori di intercettazione. Chrome MV3 non consente a estensioni ordinarie di riscrivere il body HTTP; il proxy usa redirect prima del download su un sottoinsieme conservativo (HTTPS, URL con suffisso raster e senza query). Molte CDN usano URL dinamici: passano originali. CSP, CORS, URL protetti, cookie, hotlink, lazy loading, iframe, cache/service worker e siti con protezioni possono ridurre copertura o rendere necessario disattivare il proxy. Non si può garantire fallback per CSS background o risorse non DOM. Il segnaposto non conosce le proporzioni intrinseche di immagini non scaricate; può alterare il layout quando HTML/CSS non riservano le dimensioni. Il ripristino delle immagini passa per regole di sessione limitate al tab e viene cancellato a una nuova navigazione.
-- Anche URL senza query possono contenere dati sensibili. Configura una lista consentita di pagine pubbliche, escludi webmail, home banking, servizi privati e intranet. Non tutti gli host interni sono riconoscibili a priori; il server verifica DNS/IP e pinning. Il token è inserito dal browser in header solo per richieste immagini verso il tuo endpoint configurato; una pagina ammessa potrebbe provocare richieste a tale endpoint: limiti server obbligatori, non condividere token, usare host dedicato e TLS. Nessuna telemetria del progetto; il tuo hosting può registrare URL. Permessi ampi (richieste HTTP(S), webRequest, storage, tabs) necessari per il funzionamento. Non richiedere o caricare immagini autenticate dal proxy.
-- Non tutte le immagini vengono compresse; AVIF e animazioni non vengono appiattiti. PHP GD può perdere metadati/profili colore. EXIF orientation JPEG trattata quando disponibile. Hosting condiviso può limitare CPU, quota, traffico e DNS. Server usa banda per recuperare gli originali; risparmio riguarda il client.
-- Beta tecnica: test unitari e HTTP locale eseguibili; compatibilità effettiva dei singoli browser, contatori evento DNR, redirect via hosting reale, fallback e layout sui siti vanno verificati prima di distribuzione. Nessuna firma, pubblicazione store, deploy o esecuzione remota del workflow effettuata con questo pacchetto.
+## Sorgenti
 
-## Struttura
-
-`extension/` codice comune; `server/` PHP; `scripts/` packaging e test; `tests/` test senza librerie; `.github/workflows/build.yml` CI; `SERVER.md` guida installazione. `LICENSE` MIT originale.
+`extension/` codice WebExtensions comune; `server/` PHP; `scripts/` packaging/test; `tests/` test senza librerie; `.github/workflows/` CI; `LICENSE` MIT originale.

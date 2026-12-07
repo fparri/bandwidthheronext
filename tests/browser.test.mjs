@@ -1,23 +1,74 @@
 // Real Chromium smoke test using only Node's native HTTP, WebSocket and process APIs.
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {createServer} from 'node:http';
+import {createServer as createTLS} from 'node:https';
 import assert from 'node:assert/strict';
 const bin=process.env.CHROMIUM||'chromium';const ext=resolve('extension');const profile=await mkdtemp(join(tmpdir(),'hero-chrome-'));
 let requests=0;const fixture=createServer((req,res)=>{if(req.url==='/img.png'){requests++;res.setHeader('Content-Type','image/png');res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64'));}else{res.setHeader('Content-Type','text/html');res.end('<!doctype html><img id="image" src="/img.png" width="240" height="120" alt="test">');}});await new Promise(r=>fixture.listen(0,'127.0.0.1',r));
-const child=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--no-proxy-server','--host-resolver-rules=MAP fixture.hero.example 127.0.0.1','--remote-debugging-port=0',`--user-data-dir=${profile}`,`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,'about:blank'],{stdio:'ignore'});
+const originHost='origin.hero.example.com',proxyHost='proxy.hero.example.net';
+const token='a'.repeat(64),png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64');
+const origins=[],proxies=[];
+const allowed=['/photo.jpg?width=800&format=webp&fit=scale&v=1','/render?id=123&dpr=1.5&auto=format,compress','/still.gif','/background?width=800&fit=cover&format=jpeg','/frame-photo?id=42&v=7'];
+const denied=['/private-photo.jpg?token=secret','/unrecognized?format=secret','/advanced?rect=0,0,800,600'];
+const key=join(profile,'fixture.key'),cert=join(profile,'fixture.crt');
+execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj',`/CN=${proxyHost}`,'-addext',`subjectAltName=DNS:${originHost},DNS:${proxyHost}`,'-keyout',key,'-out',cert],{stdio:'ignore'});
+const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res)=>{
+ res.setHeader('Cache-Control','no-store');
+ if(req.headers.host===proxyHost){
+  const url=req.url||'';const start=url.indexOf('&src=');
+  proxies.push({source:start<0?'':url.slice(start+5),token:req.headers['x-hero-token'],cookie:req.headers.cookie,referer:req.headers.referer});
+  if(start<0||req.headers['x-hero-token']!==token){res.statusCode=401;res.end();return;}
+  res.setHeader('Content-Type','image/png');res.setHeader('Cross-Origin-Resource-Policy','cross-origin');res.setHeader('X-Hero-Original','1000');res.setHeader('X-Hero-Result',String(png.length));res.setHeader('X-Hero-Reason','compressed');res.end(png);return;
+ }
+ if(req.url==='/test-page'){
+  const imgs=[...allowed.slice(0,3),...denied].map((src,i)=>`<img id="image${i}" src="${src}" width="40" height="40">`).join('');
+  res.setHeader('Content-Type','text/html');res.end(`<!doctype html>${imgs}<div style="width:40px;height:40px;background-image:url('${allowed[3]}')"></div><iframe src="/frame"></iframe>`);return;
+ }
+ if(req.url==='/frame'){res.setHeader('Content-Type','text/html');res.end(`<!doctype html><img src="${allowed[4]}" width="40" height="40">`);return;}
+ if(req.url==='/favicon.ico'){res.statusCode=404;res.end();return;}
+ origins.push(req.url);res.setHeader('Content-Type','image/png');res.end(png);
+});
+await new Promise(r=>tls.listen(0,'127.0.0.1',r));
+const child=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--no-proxy-server',`--host-resolver-rules=MAP fixture.hero.example.com 127.0.0.1, MAP ${originHost}:443 127.0.0.1:${tls.address().port}, MAP ${proxyHost}:443 127.0.0.1:${tls.address().port}`,'--ignore-certificate-errors','--disable-background-networking','--remote-debugging-port=0',`--user-data-dir=${profile}`,`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,'about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function until(fn){let e;for(let i=0;i<80;i++){try{const r=await fn();if(r)return r;}catch(err){e=err;}await sleep(150);}throw e||Error('timeout');}
+async function until(fn){let e;for(let i=0;i<80;i++){try{const r=await fn();if(r)return r;}catch(err){e=err;}await sleep(150);}throw e||Error('timeout: browser/extension not reachable (check executable and policy)');}
 async function cdp(url){const w=new WebSocket(url);await new Promise((ok,no)=>{w.onopen=ok;w.onerror=no;});let id=0;const pending=new Map();w.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [ok,no]=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result);}};return {send(method,params={}){return new Promise((ok,no)=>{const i=++id;pending.set(i,[ok,no]);w.send(JSON.stringify({id:i,method,params}));});},close(){w.close();}};}
 let sw,pg,ui;try{const port=await until(async()=>Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]));const root=`http://127.0.0.1:${port}`;const targets=async()=>await (await fetch(root+'/json/list')).json();const worker=await until(async()=>(await targets()).find(x=>x.type==='service_worker'&&x.url.endsWith('/background.js')));sw=await cdp(worker.webSocketDebuggerUrl);const evaluate=async(c,expression)=>{const r=await c.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
 // Verify DNR accepts the proxy rules on a real Chromium (no remote requests).
 const proxy={enabled:true,server:'https://example.com/hero/index.php',token:'a'.repeat(64),mode:'compress'};
-assert.equal(await evaluate(sw,`(async()=>{await apply(Hero.normalize(${JSON.stringify(proxy)}));return (await api.declarativeNetRequest.getDynamicRules()).length})()`),2);
-assert.equal(await evaluate(sw,`(async()=>{const s=Hero.normalize({enabled:true,mode:'block',preserve:true,click:true});await apply(s);await api.storage.local.set({settings:s});return (await api.declarativeNetRequest.getDynamicRules()).length})()`),1);
-const page=(await targets()).find(x=>x.type==='page');pg=await cdp(page.webSocketDebuggerUrl);await pg.send('Page.enable');await pg.send('Page.navigate',{url:`http://fixture.hero.example:${fixture.address().port}/`});const dims=await until(async()=>{const r=await evaluate(pg,`(()=>{const i=document.querySelector('#image');return i?.complete&&i.naturalWidth?{w:i.width,h:i.height,n:i.naturalWidth,mark:i.getAttribute('data-hero-placeholder')}:null})()`);return r?.mark==='click'?r:null;});assert.deepEqual(dims,{w:240,h:120,n:300,mark:'click'});assert.equal(requests,0,'original should not be downloaded');
+for(const coverage of ['standard','extended','advanced']){
+ const s={...proxy,coverage,advancedDomains:['cdn.example.com']};
+ assert.equal(await evaluate(sw,`(async()=>{await apply(Hero.normalize(${JSON.stringify(s)}));return (await api.declarativeNetRequest.getDynamicRules()).length === Hero.rules(${JSON.stringify(s)}).length})()`),true,coverage);
+}
+console.log('Real DNR validation: standard, extended, advanced OK');
+if (!process.argv.includes('--rules-only')) {
+// End-to-end browser network fixture: local HTTPS, mixed public queries,
+// no-extension resources, iframe and CSS background; privacy cases bypass.
+const networkSettings={enabled:true,mode:'compress',coverage:'extended',server:`https://${proxyHost}/index.php`,token};
+await evaluate(sw,`(async()=>{const s=Hero.normalize(${JSON.stringify(networkSettings)});await apply(s);currentSettings=s;await api.storage.local.set({settings:s});return true})()`);
+const page=(await targets()).find(x=>x.type==='page');pg=await cdp(page.webSocketDebuggerUrl);await pg.send('Page.enable');
+await pg.send('Page.navigate',{url:`https://${originHost}/test-page`});
+await until(()=>proxies.length>=allowed.length&&denied.every(x=>origins.includes(x)));
+for(const src of allowed){const full=`https://${originHost}${src}`;assert(proxies.some(x=>x.source===full&&x.token===token&&!x.cookie&&!x.referer),`proxy/auth: ${src}`);assert(!origins.includes(src),`original fetched: ${src}`);}
+for(const src of denied){assert(origins.includes(src),`privacy bypass: ${src}`);assert(!proxies.some(x=>x.source.endsWith(src)),`unexpected proxy: ${src}`);}
+await until(async()=>await evaluate(pg,`[...document.images].length===6&&[...document.images].every(i=>i.complete&&i.naturalWidth>0)`));
+const networkStats=await until(async()=>{const s=await evaluate(sw,`stats()`);return s.compressed>=allowed.length?s:null;});
+assert(networkStats.original>=allowed.length*1000);assert(networkStats.received>=allowed.length*png.length);console.log('Real proxy redirects, headers, mixed query, CSS/iframe and private bypass: OK');
+assert.equal(await evaluate(sw,`(async()=>{const s=Hero.normalize({enabled:true,mode:'block',preserve:true,click:true});await apply(s);currentSettings=s;await api.storage.local.set({settings:s});return (await api.declarativeNetRequest.getDynamicRules()).length})()`),1);
+await pg.send('Page.navigate',{url:`http://fixture.hero.example.com:${fixture.address().port}/`});const dims=await until(async()=>{const r=await evaluate(pg,`(()=>{const i=document.querySelector('#image');return i?.complete&&i.naturalWidth?{w:i.width,h:i.height,n:i.naturalWidth,mark:i.getAttribute('data-hero-placeholder')}:null})()`);return r?.mark==='click'?r:null;});assert.deepEqual(dims,{w:240,h:120,n:300,mark:'click'});assert.equal(requests,0,'original should not be downloaded');
 await evaluate(pg,`document.querySelector('#image').click()`);await until(()=>requests===1);await until(async()=>await evaluate(pg,`document.querySelector('#image').naturalWidth===1`));
 const status=await evaluate(sw,`stats()`);console.log('Real DNR and click restore: OK; redirect counter:',status.blocked);assert(status.blocked>=1,'redirect counter');
 const id=new URL(worker.url).hostname;const p=await fetch(root+'/json/new?'+encodeURIComponent(`chrome-extension://${id}/popup.html`),{method:'PUT'}).then(r=>r.json());ui=await cdp(p.webSocketDebuggerUrl);await until(async()=>await evaluate(ui,`document.querySelector('#enabled')?.checked===true`));console.log('Popup initialization: OK');
-}finally{for(const c of [sw,pg,ui])c?.close();child.kill();fixture.close();await new Promise(r=>child.once('exit',r));await rm(profile,{recursive:true,force:true});}
+// A narrow initial viewport must not shrink the content's intrinsic width.
+for (const width of [190,376]) {
+  await ui.send('Emulation.setDeviceMetricsOverride',{width,height:600,deviceScaleFactor:1,mobile:false});
+  const layout=await evaluate(ui,`(()=>{const main=document.querySelector('main');return {root:document.documentElement.offsetWidth,body:document.body.offsetWidth,overflow:main.scrollWidth>main.clientWidth,header:document.querySelector('h1').getBoundingClientRect().height,mode:document.querySelector('#mode').getBoundingClientRect().width,actions:document.querySelector('.actions').getBoundingClientRect().bottom}})()`);
+  assert.equal(layout.root,376);assert.equal(layout.body,376);assert.equal(layout.overflow,false);assert(layout.header<26);assert(layout.mode>=130);assert(layout.actions<=580);
+}
+await ui.send('Emulation.clearDeviceMetricsOverride');console.log('Popup intrinsic width and compact layout: OK');
+
+}
+}finally{for(const c of [sw,pg,ui])c?.close();fixture.close();tls.close();if(child.exitCode===null&&child.signalCode===null){const exited=new Promise(r=>child.once('exit',r));child.kill();await exited;}await rm(profile,{recursive:true,force:true});}

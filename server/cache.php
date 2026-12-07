@@ -38,7 +38,7 @@ final class HeroCache {
         $f=@fopen($p,'rb');if(!$f)return null;try{$head=fgets($f,4096);$meta=json_decode((string)$head,true);$body=stream_get_contents($f,$this->cfg['max_input']+1);if(!is_array($meta)||!is_string($body)||strlen($body)<1||strlen($body)>$this->cfg['max_input']||!in_array($meta['mime']??'',['image/webp','image/jpeg','image/png','image/gif','image/avif'],true)||!is_int($meta['original']??null)||$meta['original']<strlen($body))return null;return [...$meta,'data'=>$body];}finally{fclose($f);}
     });}
     public function put(string $key,array $value): void {$this->locked(function()use($key,$value){
-        $bytes=json_encode(['mime'=>$value['mime'],'original'=>$value['original']])."\n".$value['data'];if(strlen($bytes)>$this->cfg['max_cache'])return;
+        $bytes=json_encode(['mime'=>$value['mime'],'original'=>$value['original'],'reason'=>$value['reason']??'unchanged'])."\n".$value['data'];if(strlen($bytes)>$this->cfg['max_cache'])return;
         $tmp=tempnam($this->dir,'.tmp-');if(!$tmp)return;try{if(file_put_contents($tmp,$bytes)===strlen($bytes)){chmod($tmp,0600);rename($tmp,$this->path($key));}}finally{if(is_file($tmp))@unlink($tmp);}$this->cleanup(true,$this->path($key));
     });}
     public function purge(): int {return $this->locked(function(){$n=0;foreach($this->files() as $p)if(@unlink($p))$n++;return $n;});}

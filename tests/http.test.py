@@ -1,5 +1,5 @@
 """Exercise the local PHP endpoint, not external websites. Stdlib only."""
-import json, tempfile, shutil, subprocess, socket, time, urllib.request, urllib.error
+import json, tempfile, shutil, subprocess, socket, time, urllib.request, urllib.error, hashlib, base64
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as temp:
@@ -19,12 +19,38 @@ with tempfile.TemporaryDirectory() as temp:
             try: status,data=request('op=check');break
             except OSError:time.sleep(.1)
         else: raise RuntimeError('PHP did not start')
-        assert status==200 and data['cache'] and 'webp' in data, (status,data)
+        assert status==200 and data['cache'] and data['apiVersion']==3 and 'webp' in data, (status,data)
         assert request('op=check',False)[0]==401
         assert request('op=purge')[0]==405
         assert request('op=purge',method='POST')==(200,{'removed':0})
         # Reject dangerous targets before any outgoing network call.
         assert request('op=image&q=65&side=1920&gray=0&src=https://127.0.0.1/a.png')[0]==400
         assert request('op=html&url=http%3A%2F%2F127.0.0.1%2F')[0] in (400,503) # 503 if cURL is absent
-        print('HTTP auth, method, diagnostics, purge, URL rejection: OK')
+        # Seed a cache fixture to verify the real PHP image HTTP response (no external network).
+        source='https://cdn.example.com/photo.png'
+        payload=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=')
+        key=hashlib.sha256(('v3|65|1920|0|'+source).encode()).hexdigest()
+        (temp/'cache'/f'{key}.bin').write_bytes(json.dumps({'mime':'image/png','original':len(payload)*2}).encode()+b'\n'+payload)
+        q='op=image&q=65&side=1920&gray=0&src='+source
+        req=urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+q,headers={'X-Hero-Token':token})
+        with urllib.request.urlopen(req,timeout=3) as r:
+            assert r.status==200 and r.headers['X-Hero-Original']==str(len(payload)*2)
+            assert r.headers['X-Hero-Result']==str(len(payload)) and r.headers['X-Hero-Cache']=='HIT'
+            assert r.headers['Content-Type']=='image/png' and r.headers['Cross-Origin-Resource-Policy']=='cross-origin' and r.headers['X-Hero-Reason']=='unchanged' and r.read()==payload
+        # Multiple query parameters are an opaque source tail, not PHP settings.
+        dynamic='https://cdn.example.com/image/123?width=800&q=80&format=webp'
+        key=hashlib.sha256(('v3|65|1920|0|'+dynamic).encode()).hexdigest()
+        (temp/'cache'/f'{key}.bin').write_bytes(json.dumps({'mime':'image/png','original':len(payload)*2}).encode()+b'\n'+payload)
+        q='op=image&q=65&side=1920&gray=0&scope=extended&src='+dynamic
+        req=urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+q,headers={'X-Hero-Token':token})
+        with urllib.request.urlopen(req,timeout=3) as r:
+            assert r.status==200 and r.headers['X-Hero-Cache']=='HIT' and r.read()==payload
+        for tail in ['?token=secret','?width=800&op=purge','?width=800&gray=1','?width=800&signature=abc','?width=800&side=0']:
+            assert request('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/a'+tail)[0]==400
+        # Even with the upstream limit exhausted, cached images remain available.
+        while int(time.time())%60>=57: time.sleep(.15)
+        (temp/'cache'/'.rate').write_text(json.dumps({'window':int(time.time())//60,'count':180}))
+        with urllib.request.urlopen(req,timeout=3) as r: assert r.status==200 and r.headers['X-Hero-Cache']=='HIT'
+        assert request('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/uncached.png')[0]==429
+        print('HTTP auth, method, diagnostics, purge, URL rejection, image response headers, cache-hit rate isolation: OK')
     finally:proc.terminate();proc.wait(timeout=5)

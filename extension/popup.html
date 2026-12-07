@@ -1,1 +1,54 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bandwidth Hero Next</title><link rel="stylesheet" href="ui.css"><script defer src="core.js"></script><script defer src="popup.js"></script></head><body class="popup"><main><header><img src="icons/icon.png" alt=""><div class="grow"><h1>Bandwidth Hero</h1><small>PERSONAL DATA SAVER</small></div><label class="switch"><input id="enabled" type="checkbox"> Attivo</label></header><section><small>RISPARMIO IMMAGINI · PAYLOAD</small><div class="statline"><strong class="stat" id="saved">0 B</strong><strong id="percent">0%</strong></div><div class="bar" aria-hidden="true"><span id="bar"></span></div><small id="traffic">0 B originali · 0 B ricevuti</small><div class="grid"><div class="metric"><strong id="compressed">0</strong><small>Immagini compresse</small></div><div class="metric"><strong id="blocked">0</strong><small>Redirect a segnaposto</small></div></div><small id="htmlStats"></small><div class="buttons"><button class="secondary" id="reset">Azzera statistiche</button></div></section><section><h2>Modalità immagini</h2><label for="mode">Gestione</label><select id="mode"><option value="original">Originali</option><option value="compress">Comprimi</option><option value="gray">Scala di grigi</option><option value="block">Blocca</option></select><div id="qualityArea"><label for="profile">Profilo</label><select id="profile"><option value="light">Leggero</option><option value="balanced">Bilanciato</option><option value="saving">Risparmio</option><option value="extreme">Estremo (immagini bloccate)</option><option value="custom">Personalizzato</option></select></div><div id="blockArea" hidden><label class="check"><input type="checkbox" id="preserve"> Mantieni spazio, quando possibile</label><label class="check"><input type="checkbox" id="click"> Carica con un clic</label><div class="buttons"><button class="secondary" id="restoreAll">Carica tutte le immagini</button></div></div><label class="check"><input type="checkbox" id="media"> Blocca richieste audio/video</label><label class="check"><input type="checkbox" id="fonts"> Blocca font web</label><label class="check"><input type="checkbox" id="excluded"> Sospendi su questo dominio</label><small>Ricarica la pagina per applicare le modifiche a tutte le risorse.</small></section><section><h2>HTML Lite</h2><small>Lettura testuale di pagine pubbliche, senza script o immagini.</small><div class="buttons"><button id="reader">Apri HTML Lite</button><button class="secondary" id="options">Impostazioni</button></div></section><p id="status" class="status" role="status" aria-live="polite"></p><footer>Server personale · Nessuna telemetria</footer></main></body></html>
+<!doctype html>
+<html lang="it" class="popup-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bandwidth Hero Next</title>
+  <link rel="stylesheet" href="ui.css">
+  <script defer src="core.js"></script>
+  <script defer src="ui.js"></script>
+  <script defer src="popup.js"></script>
+</head>
+<body class="popup">
+  <main>
+    <header class="topbar">
+      <img src="icons/icon.png" alt="">
+      <div class="grow"><h1>Bandwidth Hero</h1><small>Risparmio dati personale</small></div>
+      <label class="switch" title="Attiva o sospendi il risparmio"><input id="enabled" type="checkbox" role="switch"> Attivo</label>
+    </header>
+    <section class="summary" aria-labelledby="summaryTitle">
+      <div class="sectionhead"><h2 id="summaryTitle">Banda risparmiata</h2><button class="textbutton" id="reset">Azzera</button></div>
+      <div class="statline"><strong class="stat" id="saved">0 B</strong><strong id="percent" class="percent">0%</strong></div>
+      <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+      <small id="traffic">0 B originali · 0 B ricevuti</small>
+      <div class="grid metrics">
+        <div class="metric"><strong id="compressed">0</strong><small>Compresse</small></div>
+        <div class="metric"><strong id="blocked">0</strong><small>Bloccate*</small></div>
+      </div>
+      
+    </section>
+    <section aria-labelledby="modeTitle">
+      <h2 id="modeTitle">Risparmio dati</h2>
+      <div class="grid fields">
+        <div><label for="mode">Immagini</label><select id="mode"><option value="original">Originali</option><option value="compress">Comprimi</option><option value="gray">Bianco e nero</option><option value="block">Blocca</option></select></div>
+        <div id="qualityArea"><label for="profile">Profilo</label><select id="profile"><option value="light">Leggero</option><option value="balanced">Bilanciato</option><option value="saving">Risparmio</option><option value="extreme">Estremo</option><option value="custom">Personalizzato</option></select></div>
+      </div>
+      <div id="coverageArea"><label for="coverage">Copertura</label><select id="coverage"><option value="standard">Standard</option><option value="extended">Estesa (consigliata)</option><option value="advanced">Avanzata</option></select><small id="coverageHint" class="coverage-hint"></small></div>
+      <label class="check" id="grayArea" hidden><input type="checkbox" id="grayDisplay"> Filtro visivo anche sulle originali</label>
+      <div id="blockArea" hidden>
+        <label class="check"><input type="checkbox" id="preserve"> Mantieni spazio, se possibile</label>
+        <label class="check"><input type="checkbox" id="click"> Carica con un clic</label>
+        <button class="secondary full" id="restoreAll">Carica tutte le immagini</button>
+      </div>
+      <details class="subdetails"><summary>Altre risorse</summary>
+        <label class="check"><input type="checkbox" id="media"> Blocca audio e video</label>
+        <label class="check"><input type="checkbox" id="fonts"> Blocca font web</label>
+      </details>
+      <label class="check site"><input type="checkbox" id="excluded"> Sospendi su questo sito</label>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+    <div class="buttons actions"><button class="secondary" id="reload" title="Ricarica la pagina corrente">Ricarica</button><button id="reader">HTML Lite</button><button class="secondary" id="options">Impostazioni</button></div>
+    <details class="diagnostic"><summary>Diagnostica e statistiche HTML</summary><small class="footnote">Risparmio misurato sui byte delle immagini. *Bloccate: redirect osservati; byte ignoti esclusi.</small><dl id="imageStats"></dl><p id="htmlStats" class="muted"></p><footer>Server personale · Nessuna telemetria · v0.1.6</footer></details>
+  </main>
+</body>
+</html>
