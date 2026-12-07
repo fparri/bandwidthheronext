@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as temp:
             try: status,data=request('op=check');break
             except OSError:time.sleep(.1)
         else: raise RuntimeError('PHP did not start')
-        assert status==200 and data['cache'] and data['apiVersion']==4 and 'webp' in data, (status,data)
+        assert status==200 and data['cache'] and data['apiVersion']==5 and 'webp' in data, (status,data)
         assert request('op=check',False)[0]==401
         assert request('op=purge')[0]==405
         assert request('op=purge',method='POST')==(200,{'removed':0})
@@ -45,10 +45,13 @@ with tempfile.TemporaryDirectory() as temp:
         req=urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+q,headers={'X-Hero-Token':token})
         with urllib.request.urlopen(req,timeout=3) as r:
             assert r.status==200 and r.headers['X-Hero-Cache']=='HIT' and r.read()==payload
-        for tail in ['?token=secret','?width=800&op=purge','?width=800&gray=1','?width=800&signature=abc','?width=800&side=0']:
+        for tail in ['?webp&token=secret','?webp=1','?webp&scope=advanced','?token=secret','?width=800&op=purge','?width=800&gray=1','?width=800&signature=abc','?width=800&side=0']:
             assert request('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/a'+tail)[0]==400
-        # Percent-encoded CDN paths and the empty query remain byte-for-byte intact.
-        for source in ['https://cdn.example.com/300x200/smart/https%3A//images.example.com/photo.jpg?',
+        # Real public GEDI URL tails and percent-encoded paths remain byte-for-byte intact.
+        for source in ['https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/07/123114719-466896e8-ce04-4961-a4d8-bd5fb877f7c3.jpg?webp',
+                       'https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/07/070945397-5f35785c-b4a1-4d2d-9302-80649716ca83.jpg?webp',
+                       'https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/06/173107554-5bd07ab7-1f7c-43cc-ab37-2e83fc492c2e.jpg?webp',
+                       'https://cdn.example.com/300x200/smart/https%3A//images.example.com/photo.jpg?',
                        'https://cdn.example.com/300x200/smart/https%3A%2F%2Fimages.example.com%2Fphoto.jpg']:
             key=hashlib.sha256(('v3|65|1920|0|'+source).encode()).hexdigest()
             (temp/'cache'/f'{key}.bin').write_bytes(json.dumps({'mime':'image/png','original':len(payload)*2}).encode()+b'\n'+payload)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 — Public Format Flags (beta)
+- Corregge il rifiuto di `?webp`, riprodotto su tre URL editoriali GEDI forniti dall’utente. Politica generale: sei flag di formato senza valore, anche con parametri già ammessi, nessuna deroga per dominio.
+- API 5 per distinguere il nuovo contratto di ammissibilità; cache v3, impostazioni, identità e UI invariati salvo versione/diagnostica API.
+- Guardie JS/DNR/PHP coerenti: flag ignoti, assegnazioni ai flag, token, firme e parametri proxy nella coda sorgente restano esclusi.
+- Fixture reali URL, test negativi, HTTP con cache seminata e fixture browser ampliati. Il risparmio reale e la causa degli errori ORB restano da verificare.
+
 ## 0.2.0 — Universal Image Engine (beta)
 - API 4: percorsi CDN con percent-encoding selettivo, query vuote in Estesa/Avanzata, dizionario pubblico ampliato. URL raw preservati, guardie di sicurezza mantenute e aggiornate; cache v3 invariata.
 - Classificazione delle esclusioni centralizzata in JavaScript e validazione PHP indipendente, con regole DNR verificate offline con RE2.

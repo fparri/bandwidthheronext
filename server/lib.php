@@ -39,7 +39,9 @@ function validateImageUrl(string $url,array $p,string $scope): void {
     if($scope==='advanced')$keys=[...$keys,...explode(' ','bg background rect orient trim pad rotation rotate lossless progressive sharp sharpen blur scale zoom maxwidth maxheight f c a fl gravity g s t imageid fill fill-color fp-x fp-y fp-z facepad')];
     $words=explode(' ','jpg jpeg png webp avif gif auto format compress format,compress compress,format crop clip fill scale max min contain cover inside outside center entropy faces top bottom left right true false lossless progressive low medium high default original clamp fillmax facearea facearea,fill scale-down pad pjpg solid transparent enhance enhance,compress compress,enhance');
     $raw=preg_replace('/&$/D','',strtolower($p['query']));
+    $formatFlags=['webp','avif','jpg','jpeg','png','gif'];
     foreach(explode('&',$raw) as $pair){
+        if(in_array($pair,$formatFlags,true))continue;
         if(!preg_match('/^([a-z][a-z0-9_-]*)=([a-z0-9.,-]+)$/D',$pair,$m)||!in_array($m[1],$keys,true)||(!preg_match('/^[0-9]{1,12}(?:[.,-][0-9]{1,12})*$/D',$m[2])&&!in_array($m[2],$words,true)))fail(400,'Parametri URL non consentiti');
     }
 }

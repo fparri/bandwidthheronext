@@ -24,8 +24,8 @@ async function init(){
   $('form').addEventListener('submit',e=>{e.preventDefault();run($('save'),async()=>{state=(await call('save',{settings:read()})).settings;render();status('Impostazioni salvate. Ricarica le pagine aperte.');});});
   $('check').addEventListener('click',()=>run($('check'),async()=>{
     status('Verifica in corso…',false,'diagnostics');const r=await call('check',{settings:read()});
-    const ok=r.ready&&r.apiVersion>=4;
-    status(`PHP ${r.php} · API ${r.apiVersion||1} · WebP ${r.webp?'OK':'NO'} · AVIF ${r.avif?'OK':'opzionale'} · cURL ${r.curl?'OK':'NO'} · DOM ${r.dom?'OK':'NO'} · cache ${r.cache?'OK':'NO'} · cache ${Hero.bytes(r.maxCache)} · input ${Hero.bytes(r.maxInput)} · ${r.requestsPerMinute||'—'} richieste origine/min. ${ok?'Server compatibile.':r.apiVersion<4||!r.apiVersion?'Aggiorna il motore PHP alla 0.2.0.':'Controlla i moduli PHP.'}`,!ok,'diagnostics');
+    const ok=r.ready&&r.apiVersion>=5;
+    status(`PHP ${r.php} · API ${r.apiVersion||1} · WebP ${r.webp?'OK':'NO'} · AVIF ${r.avif?'OK':'opzionale'} · cURL ${r.curl?'OK':'NO'} · DOM ${r.dom?'OK':'NO'} · cache ${r.cache?'OK':'NO'} · cache ${Hero.bytes(r.maxCache)} · input ${Hero.bytes(r.maxInput)} · ${r.requestsPerMinute||'—'} richieste origine/min. ${ok?'Server compatibile.':r.apiVersion<5||!r.apiVersion?'Aggiorna il motore PHP alla 0.2.1.':'Controlla i moduli PHP.'}`,!ok,'diagnostics');
   },'diagnostics'));
   $('testImage').addEventListener('click',()=>run($('testImage'),async()=>{
     status('Prova in corso…',false,'imageDiagnostics');

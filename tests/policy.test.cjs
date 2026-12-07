@@ -19,6 +19,11 @@ for(const key of [...H.commonKeys,...H.extraKeys]){
 }
 for(const word of H.publicWords){for(const invalid of [word+'z','z'+word,word.slice(0,-1)])if(invalid&&!H.publicWords.includes(invalid))add(`format=${invalid}&width=800`,false);}
 for(const key of ['token','auth','authorization','signature','sig','session','jwt','access_token','x-amz-signature','op','scope','gray','side'])add(`width=800&${key}=123&format=webp`,false);
+for(const flag of ['webp','avif','jpg','jpeg','png','gif']){
+ for(const key of H.commonKeys){add(`${flag}&${key}=800`,true);add(`${key}=800&${flag}`,true);}
+ for(const key of H.extraKeys){add(`${flag}&${key}=800`,false,true);}
+ for(const bad of [`${flag}=1`,`${flag}&token`,`${flag}&signature=abc`,`${flag}x`,`${flag}&op=purge`])add(bad,false);
+}
 // Deterministic varied mixed combinations, not just individual parameter types.
 let seed=123456;const pick=a=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a[seed%a.length];};
 for(let i=0;i<500;i++){const parts=Array.from({length:2+i%8},()=>`${pick(H.commonKeys)}=${pick([...H.publicWords,'800','1.5','800,600'])}`);add(parts.join('&'),true);if(i%3===0){parts.splice(i%parts.length,0,'token=123');add(parts.join('&'),false);}}

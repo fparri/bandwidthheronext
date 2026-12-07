@@ -23,12 +23,14 @@ const Hero = (() => {
   // DNR treats every network image as a candidate. The policy is a small
   // grammar, not a catalog of combinations of CDN parameters.
   const commonKeys='w h q v x y width height quality id dpr size resize version ver format fm fit auto crop image img imwidth imdensity imformat'.split(' ');
+  // Explicit public format selectors may be bare query flags (e.g. ?webp).
+  const formatFlags=['webp','avif','jpg','jpeg','png','gif'];
   const extraKeys='bg background rect orient trim pad rotation rotate lossless progressive sharp sharpen blur scale zoom maxwidth maxheight f c a fl gravity g s t imageid fill fill-color fp-x fp-y fp-z facepad'.split(' ');
   const publicWords='jpg jpeg png webp avif gif auto format compress format,compress compress,format crop clip fill scale max min contain cover inside outside center entropy faces top bottom left right true false lossless progressive low medium high default original clamp fillmax facearea facearea,fill scale-down pad pjpg solid transparent enhance enhance,compress compress,enhance'.split(' ');
   const localDomains=['localhost','local','internal','lan','home','test','invalid','example','onion'];
   const origin='^https?://[a-z0-9.-]+\\.[a-z]+/';
   const standard='^https://[a-z0-9.-]+\\.[a-z]+/[^?#]+\\.(?:jpe?g|png|webp|avif|gif)$';
-  const extended=origin+'[^?#]+(?:\\?(?:[a-z][a-z0-9_-]*=[a-z0-9.,-]+(?:&|$))*)?$';
+  const extended=origin+'[^?#]+(?:\\?(?:(?:[a-z][a-z0-9_-]*=[a-z0-9.,-]+|'+formatFlags.join('|')+')(?:&|$))*)?$';
   // RFC 3986: preserve the original escaped path. Permit space, colon and
   // slash escapes (CDN transformations and embedded image URIs), plus high
   // octets (as before). Reject encoded ASCII aliases, ambiguous delimiters and malformed
@@ -76,7 +78,7 @@ const Hero = (() => {
     const advanced=coverage==='advanced'&&matches(u.hostname,domains);
     const keys=advanced?[...commonKeys,...extraKeys]:commonKeys;
     const raw=u.search.slice(1).replace(/&$/,'');
-    if(raw&&!raw.split('&').every(pair=>{const [key,value]=pair.toLowerCase().split('=');return keys.includes(key)&&(numberValue.test(value)||publicWords.includes(value));}))return deny('query-policy');
+    if(raw&&!raw.split('&').every(pair=>{const [key,value]=pair.toLowerCase().split('=');if(value===undefined)return formatFlags.includes(key);return keys.includes(key)&&(numberValue.test(value)||publicWords.includes(value));}))return deny('query-policy');
     return {scope:advanced?'advanced':'extended',reason:''};
   }
   const imageScope=(...args)=>imageDecision(...args).scope;
@@ -105,8 +107,8 @@ const Hero = (() => {
   }
   const keyMarker='[?&]';
   const valueMarker='[?&][a-z][a-z0-9_-]*=';
-  const commonKeyGuards=dictionaryGuards(commonKeys,keyMarker,'=');
-  const advancedKeyGuards=dictionaryGuards([...commonKeys,...extraKeys],keyMarker,'=');
+  const commonKeyGuards=dictionaryGuards([...commonKeys,...formatFlags],keyMarker,'=');
+  const advancedKeyGuards=dictionaryGuards([...commonKeys,...extraKeys,...formatFlags],keyMarker,'=');
   const valueGuards=[...dictionaryGuards(publicWords,valueMarker,'(?:&|$)','0-9'),
     valueMarker+'[0-9][^&]*[a-z]',
     valueMarker+'[0-9][^&]*[.,-](?:[.,-]|&|$)',
@@ -142,6 +144,7 @@ const Hero = (() => {
       guards(bypassRegex);
       if(mode==='extended'){
         guards(valueGuards);
+        guards([keyMarker+'(?:'+formatFlags.join('|')+')=']);
         guards(commonKeyGuards,advanced?{excludedRequestDomains:[...new Set([...excluded,...s.advancedDomains])]}:{});
         if(advanced)guards(advancedKeyGuards,{requestDomains:s.advancedDomains});
       }

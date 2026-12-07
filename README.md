@@ -1,4 +1,4 @@
-# Bandwidth Hero Next 0.2.0 — Universal Image Engine
+# Bandwidth Hero Next 0.2.1 — Public Format Flags
 
 Personal Data Saver, ispirato a Bandwidth Hero 2.1.4 (licenza MIT originale). Beta tecnica. Manifest V3, JavaScript/HTML/CSS nativi e PHP 8.4+. Nessuna libreria applicativa esterna, database, npm, Composer, bundler o servizio permanente. Node e Python sono utilizzati solo per test e packaging.
 
@@ -6,7 +6,7 @@ Personal Data Saver, ispirato a Bandwidth Hero 2.1.4 (licenza MIT originale). Be
 
 1. **Aggiorna prima il motore PHP** con i file del nuovo ZIP. Preserva `config.php`, token e directory cache. Il nuovo motore accetta anche le richieste Standard precedenti.
 2. Estrai lo ZIP dell'estensione nella stessa cartella dell'installazione esistente; ricaricala in `chrome://extensions` o nel gestore del browser. Conservando la cartella/ID, impostazioni e statistiche rimangono disponibili.
-3. In Impostazioni, Verifica connessione: deve indicare **API 4**. Seleziona **Estesa** nel popup, attiva e ricarica una pagina pubblica con Ctrl+F5. Le impostazioni di copertura già salvate sono preservate. La cache v3 rimane valida: non serve svuotarla per aggiornare.
+3. In Impostazioni, Verifica connessione: deve indicare **API 5**. Seleziona **Estesa** nel popup, attiva e ricarica una pagina pubblica con Ctrl+F5. Le impostazioni di copertura già salvate sono preservate. La cache v3 rimane valida: non serve svuotarla per aggiornare.
 4. Per verificare la compressione effettiva, usa Comprimi oppure disattiva il filtro visivo locale in modalità Bianco e nero. Il filtro CSS non implica un risparmio di banda.
 
 ## Funzioni
@@ -24,7 +24,7 @@ Il tipo di risorsa `image` classificato dal browser è il segnale principale. No
 | Modalità | Copertura |
 |---|---|
 | Standard | File raster HTTPS con suffisso, senza query. |
-| Estesa | Risorse image HTTP(S) pubbliche, anche senza estensione, con tutte le combinazioni dei nomi e valori pubblici riconosciuti. Consigliata per siti pubblici. |
+| Estesa | Risorse image HTTP(S) pubbliche, anche senza estensione, con tutte le combinazioni dei nomi e valori pubblici riconosciuti e flag di formato senza valore. Consigliata per siti pubblici. |
 | Avanzata | Estesa più nomi CDN aggiuntivi solo sui domini esplicitamente autorizzati. Se nessuna CDN è configurata equivale a Estesa. |
 
 Esempio ora ammesso in Estesa: `https://cdn.esempio.it/photo?id=123&v=42&width=800&format=webp&fit=scale&auto=format,compress&dpr=1.5`. Il dizionario consente parametri di dimensione, qualità, formato, crop, versione e identificativi numerici, con valori numerici brevi (anche decimali o liste) o parole pubbliche note. Avanzata aggiunge ad esempio `rect`, `orient`, `trim`, `pad`, `scale`, `zoom`. I valori sono una grammatica di trasporto, non la validazione della semantica di ogni CDN: un parametro valido per noi può non essere riconosciuto dall'origine.
@@ -55,13 +55,15 @@ node tests/browser.test.mjs       # Node 22+, Chromium/Chrome for Testing, OpenS
 python3 scripts/package.py
 ```
 
-Il test reale del browser e i test GD/DOM/cURL completi non sono stati completati nell'ambiente di preparazione della 0.2.0; vedi [TEST-RESULTS.md](TEST-RESULTS.md). La release resta beta. GitHub Actions deve passare prima di considerare validata la pipeline. Non è stata pubblicata, firmata o distribuita sugli store.
+Il test reale del browser e i test GD/DOM/cURL completi non sono stati completati nell'ambiente di preparazione della 0.2.1; vedi [TEST-RESULTS.md](TEST-RESULTS.md). La release resta beta. GitHub Actions deve passare prima di considerare validata la pipeline. Non è stata pubblicata, firmata o distribuita sugli store.
 
 ## Sorgenti
 
 `extension/` codice WebExtensions comune; `server/` PHP; `scripts/` packaging/test; `tests/` test senza librerie; `.github/workflows/` CI; `LICENSE` MIT originale.
 
-### Novità 0.2.0
+### Copertura CDN e novità 0.2.1
+
+La 0.2.1 ammette i flag pubblici `webp`, `avif`, `jpg`, `jpeg`, `png`, `gif` senza `=` anche con altri parametri consentiti; non ammette flag arbitrari né assegnazioni ai flag. Tre URL effettivi GEDI forniti dall’utente con `?webp` sono fixture di regressione, senza eccezioni per dominio. Aggiornare anche PHP (API 5). Il risparmio sulle foto reali va misurato: il formato WebP può essere già ottimizzato.
 
 Percorsi CDN percent-encoded (spazio, due punti, slash e ottetti alti già ammessi) e query vuote in Estesa/Avanzata; URL sorgente preservato byte per byte. Il percorso `thimg/.../smart/https%3A//...` usato da CDN di quotidiani è ora ammissibile se rispetta le altre guardie. Aggiunti parametri pubblici tipizzati per CDN, senza whitelist speciale per La Stampa. Restano esclusi delimitatori ambigui, doppia codifica, percorsi sensibili riconoscibili e query arbitrarie. Non è possibile stabilire con certezza la natura pubblica di ogni URL: il proxy va usato su siti pubblici.
 

@@ -12,8 +12,8 @@ let requests=0;const fixture=createServer((req,res)=>{if(req.url==='/img.png'){r
 const originHost='origin.hero.example.com',proxyHost='proxy.hero.example.net';
 const token='a'.repeat(64),png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64');
 const origins=[],proxies=[];
-const allowed=['/photo.jpg?width=800&format=webp&fit=scale&v=1','/render?id=123&dpr=1.5&auto=format,compress','/still.gif','/background?width=800&fit=cover&format=jpeg','/frame-photo?id=42&v=7','/thimg/demo=/290x163/smart/https%3A//images.example.com/photo.jpg?','/thumb/https%3A%2F%2Fimages.example.com%2Fphoto.jpg','/akamai.jpg?imwidth=300&imdensity=2','/imgix?fit=fillmax&fm=webp&w=300'];
-const denied=['/private-photo.jpg?token=secret','/unrecognized?format=secret','/advanced?rect=0,0,800,600','/a%2Fprivate/photo.jpg','/thumb/https%3A//127.0.0.1/photo.jpg','/photo%252F.jpg'];
+const allowed=['/photo.jpg?width=800&format=webp&fit=scale&v=1','/render?id=123&dpr=1.5&auto=format,compress','/still.gif','/background?width=800&fit=cover&format=jpeg','/frame-photo?id=42&v=7','/thimg/demo=/290x163/smart/https%3A//images.example.com/photo.jpg?','/thumb/https%3A%2F%2Fimages.example.com%2Fphoto.jpg','/akamai.jpg?imwidth=300&imdensity=2','/imgix?fit=fillmax&fm=webp&w=300','/photo-gedi.jpg?webp','/photo-flag.jpg?width=800&webp'];
+const denied=['/private-photo.jpg?token=secret','/unrecognized?format=secret','/advanced?rect=0,0,800,600','/a%2Fprivate/photo.jpg','/thumb/https%3A//127.0.0.1/photo.jpg','/photo%252F.jpg','/signed.jpg?webp&token=secret','/not-flag.jpg?webp=1'];
 const key=join(profile,'fixture.key'),cert=join(profile,'fixture.crt');
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj',`/CN=${proxyHost}`,'-addext',`subjectAltName=DNS:${originHost},DNS:${proxyHost}`,'-keyout',key,'-out',cert],{stdio:'ignore'});
 const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res)=>{
