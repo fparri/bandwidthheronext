@@ -5,7 +5,7 @@ const controls = ['enabled','media','fonts','preserve','click','grayDisplay','mo
 const compression = () => ['compress','gray'].includes(state.mode);
 const hints = {
   standard: 'Solo file HTTPS con estensione.',
-  extended: 'Immagini HTTP(S) pubbliche e parametri CDN noti.',
+  extended: 'Immagini pubbliche, percorsi CDN codificati e parametri noti.',
   advanced: 'Più parametri sulle CDN autorizzate.'
 };
 function showStats(s) {
@@ -21,6 +21,18 @@ function showStats(s) {
     dt.textContent=label; dd.textContent=String(value); return [dt,dd];
   }));
   $('htmlStats').textContent = `HTML Lite: ${s.html} pagine · ${Hero.bytes(s.htmlOriginal)} sorgente → ${Hero.bytes(s.htmlResult)} JSON prima di gzip. Contatori diagnostici non additivi. *Incluse immagini invariate senza motivazione nota.`;
+}
+function showDomains(domains=[]){
+  const rows=domains.map(({host,reasons,total})=>{
+    const item=document.createElement('li'),row=document.createElement('div');
+    const name=document.createElement('strong'),count=document.createElement('span');
+    name.textContent=host;count.textContent=String(total);row.append(name,count);
+    const detail=document.createElement('small');
+    detail.textContent=Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([reason,n])=>`${Hero.reasonLabel(reason)}: ${n}`).join(' · ');
+    item.append(row,detail);return item;
+  });
+  if(!rows.length){const item=document.createElement('li');item.textContent='Nessun evento in memoria';rows.push(item);}
+  $('domainStats').replaceChildren(...rows);
 }
 function render() {
   for (const k of controls.filter(k=>k!=='excluded')) {
@@ -57,9 +69,12 @@ async function save(key) {
 }
 async function init(){
   [tab]=await api.tabs.query({active:true,currentWindow:true});
-  const r=await call('get');state=r.settings;render();showStats(r.stats);
+  const r=await call('get',{tabId:tab?.id});state=r.settings;render();showStats(r.stats);showDomains(r.domains);
+  const refreshDomains=async()=>{const r=await call('get',{tabId:tab?.id});showStats(r.stats);showDomains(r.domains);};
+  $('domainDetails').addEventListener('toggle',()=>{if($('domainDetails').open)void refreshDomains().catch(e=>status(e.message,true));});
+  $('refreshDomains').addEventListener('click',()=>run($('refreshDomains'),refreshDomains));
   for(const k of controls)$(k).addEventListener('change',()=>save(k));
-  $('reset').addEventListener('click',()=>{if(confirm('Azzerare i contatori? Cache e impostazioni restano invariate.'))run($('reset'),async()=>{await call('reset');showStats(Hero.empty);});});
+  $('reset').addEventListener('click',()=>{if(confirm('Azzerare i contatori? Cache e impostazioni restano invariate.'))run($('reset'),async()=>{await call('reset');showStats(Hero.empty);showDomains();});});
   $('restoreAll').addEventListener('click',()=>run($('restoreAll'),async()=>{await api.tabs.sendMessage(tab.id,{type:'restore-all'});status('Ripristino richiesto nelle pagine e nei frame raggiungibili.');}));
   $('reload').addEventListener('click',()=>run($('reload'),async()=>{await api.tabs.reload(tab.id);window.close();}));
   $('options').addEventListener('click',()=>api.runtime.openOptionsPage());

@@ -38,8 +38,8 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
  handlers.completed({url:'https://other.example.net/photo.jpg?token=abc',statusCode:200,tabId:1,method:'GET'});
  handlers.completed({url:proxy,statusCode:429});
  handlers.completed({url:proxy,statusCode:413});
- r=await message({type:'get'});assert.equal(r.stats.attempted,1);assert.equal(r.stats.original,1100);assert.equal(r.stats.received,200);assert.equal(r.stats.compressed,1);assert.equal(r.stats.unchanged,1);assert.equal(r.stats.cached,1);assert.equal(r.stats.errors,4);assert.equal(r.stats.rateLimited,1);assert.equal(r.stats.tooLarge,1);assert.equal(r.stats.direct,1);assert.equal(r.stats.skipped,1);assert.equal(r.stats.missingHeaders,1);
- await message({type:'reset'});r=await message({type:'get'});assert.equal(r.stats.attempted,0);assert.equal(r.stats.original,0);assert.equal(r.stats.errors,0);
+ r=await message({type:'get',tabId:1});assert.equal(r.domains.length,1);assert.equal(r.domains[0].host,'other.example.net');assert.equal(r.domains[0].reasons.direct,1);assert.equal(r.domains[0].reasons['query-policy'],1);assert(!JSON.stringify(r.domains).includes('token=abc'));assert.equal(r.stats.attempted,1);assert.equal(r.stats.original,1100);assert.equal(r.stats.received,200);assert.equal(r.stats.compressed,1);assert.equal(r.stats.unchanged,1);assert.equal(r.stats.cached,1);assert.equal(r.stats.errors,4);assert.equal(r.stats.rateLimited,1);assert.equal(r.stats.tooLarge,1);assert.equal(r.stats.direct,1);assert.equal(r.stats.skipped,1);assert.equal(r.stats.missingHeaders,1);
+ await message({type:'reset'});r=await message({type:'get',tabId:1});assert.equal(r.domains.length,0);assert.equal(r.stats.attempted,0);assert.equal(r.stats.original,0);assert.equal(r.stats.errors,0);
  const baseline={...db.settings};
  for(const coverage of ['standard','extended','advanced']){
   const requested={...baseline,coverage,advancedDomains:['cdn.example.com']};

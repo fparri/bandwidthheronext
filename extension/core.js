@@ -22,41 +22,65 @@ const Hero = (() => {
   const esc = s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   // DNR treats every network image as a candidate. The policy is a small
   // grammar, not a catalog of combinations of CDN parameters.
-  const commonKeys='w h q v x y width height quality id dpr size resize version ver format fm fit auto crop image img'.split(' ');
-  const extraKeys='bg background rect orient trim pad rotation rotate lossless progressive sharp sharpen blur scale zoom maxwidth maxheight f c a fl gravity g s t imageid'.split(' ');
-  const publicWords='jpg jpeg png webp avif gif auto format compress format,compress compress,format crop clip fill scale max min contain cover inside outside center entropy faces top bottom left right true false lossless progressive low medium high default original'.split(' ');
+  const commonKeys='w h q v x y width height quality id dpr size resize version ver format fm fit auto crop image img imwidth imdensity imformat'.split(' ');
+  const extraKeys='bg background rect orient trim pad rotation rotate lossless progressive sharp sharpen blur scale zoom maxwidth maxheight f c a fl gravity g s t imageid fill fill-color fp-x fp-y fp-z facepad'.split(' ');
+  const publicWords='jpg jpeg png webp avif gif auto format compress format,compress compress,format crop clip fill scale max min contain cover inside outside center entropy faces top bottom left right true false lossless progressive low medium high default original clamp fillmax facearea facearea,fill scale-down pad pjpg solid transparent enhance enhance,compress compress,enhance'.split(' ');
   const localDomains=['localhost','local','internal','lan','home','test','invalid','example','onion'];
   const origin='^https?://[a-z0-9.-]+\\.[a-z]+/';
   const standard='^https://[a-z0-9.-]+\\.[a-z]+/[^?#]+\\.(?:jpe?g|png|webp|avif|gif)$';
-  const extended=origin+'[^?#]+(?:\\?(?:[a-z][a-z0-9_-]*=[a-z0-9.,-]+(?:&|$))+)?$';
-  const bypassRegex=[
-    '^https?://[^/]+/(?:[^?#]*/)?(?:private|secure|auth|oauth|login)(?:/|[?]|$)',
-    '^https?://[^/]+/(?:[^?#]*/)?(?:account|session|token|signed|download-token)(?:/|[?]|$)',
-    '\\.(?:svgz?|ico)(?:[?]|$)',
-    '^[^?]+%(?:2f|3f|23|26|3d|25|5c|00|0a|0d)',
-    '^[^?]+(?:token|signature|session|auth|password|credential|secret|jwt|sig|key)=',
-    // Reject ambiguous source tails, encoded ASCII aliases, and tracking paths.
-    '^https?://[^/]+/[^?]*(?:&|[\\\\<>]|%(?:[0134567][0-9a-f]|2[1-9a-f]))',
-    '^https?://[^/]+/(?:[^?]*/)?(?:favicon[^/?]*|pixel[^/?]*|cleardot[^/?]*|collect)(?:/|[?]|$)',
-    '^https?://(?:[^/]+\\.)?(?:google-analytics\\.com|doubleclick\\.net)/',
-    '^https?://[^/]+/(?:[^?]*/)?(?:pagead|generate_204|log204)(?:/|[?]|$)',
-    '^https?://[^/]+/[^?#]*\\.\\.(?:/|[?]|$)',
-    '^https?://[^/]+/[^?#]*[^a-z0-9._~%+!,;=:@/()?\\-]'
-  ];
-  const anyRegex=(patterns,source)=>patterns.some(p=>new RegExp(p,'i').test(source));
+  const extended=origin+'[^?#]+(?:\\?(?:[a-z][a-z0-9_-]*=[a-z0-9.,-]+(?:&|$))*)?$';
+  // RFC 3986: preserve the original escaped path. Permit space, colon and
+  // slash escapes (CDN transformations and embedded image URIs), plus high
+  // octets (as before). Reject encoded ASCII aliases, ambiguous delimiters and malformed
+  // escapes before redirecting. Never decode the request sent to the origin.
+  const sep='(?:/|%2f|;|%20)';
+  const reserved='(?:private|secure|auth|oauth|login|account|session|token|signed|download-token)';
+  const tracking='(?:favicon[^/?]*|pixel[^/?]*|cleardot[^/?]*|collect|pagead|generate_204|log204)';
+  const nested='https?(?::|%3a)(?:/|%2f)(?:/|%2f)';
+  const guardGroups={
+    'sensitive-path':[
+      '^[^?]*'+sep+reserved+'(?:'+sep+'|[?]|$)',
+      '^[^?]+(?:token|signature|session|auth|password|credential|secret|jwt|sig|key)=',
+      '^[^?]*@',
+      // Embedded authorities are never dereferenced by Hero. Reject obvious
+      // local/IP/port forms and userinfo as an additional privacy guard.
+      '^https?://[^/]+/[^?]*'+nested+'(?:[0-9][0-9.]*|[a-z0-9-]+)(?:'+sep+'|[?]|$)',
+      ...[localDomains.slice(0,4),localDomains.slice(4)].map(ds=>'^https?://[^/]+/[^?]*'+nested+'[a-z0-9.-]+\\.(?:'+ds.join('|')+')(?:'+sep+'|[?]|$)'),
+      '^https?://[^/]+/[^?]*'+nested+'[^/%?]*(?::|%3a)'
+    ],
+    'path-encoding':[
+      '^[^?]*%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-9a-e])',
+      '^[^?]*%(?:[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)',
+      '^https?://[^/]+/[^?]*(?:&|[\\\\<>])',
+      '^[^?]*'+sep+'\\.\\.(?:'+sep+'|[?]|$)',
+      '^https?://[^/]+/[^?#]*[^a-z0-9._~%+!,;=:/()?\\-]'
+    ],
+    'tracking-format':[
+      '\\.(?:svgz?|ico)(?:[?]|$)',
+      '^[^?]*'+sep+tracking+'(?:'+sep+'|[?]|$)',
+      '^https?://(?:[^/]+\\.)?(?:google-analytics\\.com|doubleclick\\.net)/'
+    ]
+  };
+  const bypassRegex=Object.values(guardGroups).flat();
+  const compiledGuards=Object.entries(guardGroups).map(([reason,patterns])=>[reason,patterns.map(p=>new RegExp(p,'i'))]);
+  const standardRE=new RegExp(standard,'i'),extendedRE=new RegExp(extended,'i');
   const numberValue=/^[0-9]{1,12}(?:[.,-][0-9]{1,12})*$/;
-  function imageScope(source,coverage='extended',domains=[]){
-    if(typeof source!=='string'||source.length>1800||anyRegex(bypassRegex,source))return '';
-    let u;try{u=new URL(source);}catch{return '';}
-    if(!domain(u.hostname)||matches(u.hostname,localDomains)||!/[a-z]{2,63}$/i.test(u.hostname.split('.').at(-1))||u.username||u.password||u.port||u.hash)return '';
-    if(coverage==='standard')return new RegExp(standard,'i').test(source)?'standard':'';
-    if(!new RegExp(extended,'i').test(source))return '';
+  function imageDecision(source,coverage='extended',domains=[]){
+    const deny=reason=>({scope:'',reason});
+    if(typeof source!=='string'||source.length>1800)return deny('url-length');
+    let u;try{u=new URL(source);}catch{return deny('url-invalid');}
+    if(!/^https?:$/.test(u.protocol)||!domain(u.hostname)||matches(u.hostname,localDomains)||!/[a-z]{2,63}$/i.test(u.hostname.split('.').at(-1))||u.username||u.password||u.port||u.hash)return deny('url-authority');
+    for(const [reason,patterns] of compiledGuards)if(patterns.some(re=>re.test(source)))return deny(reason);
+    if(coverage==='standard')return standardRE.test(source)?{scope:'standard',reason:''}:deny('standard');
+    if(!extendedRE.test(source))return deny('query-syntax');
     const advanced=coverage==='advanced'&&matches(u.hostname,domains);
     const keys=advanced?[...commonKeys,...extraKeys]:commonKeys;
     const raw=u.search.slice(1).replace(/&$/,'');
-    if(raw&&!raw.split('&').every(pair=>{const [key,value]=pair.toLowerCase().split('=');return keys.includes(key)&&(numberValue.test(value)||publicWords.includes(value));}))return '';
-    return advanced?'advanced':'extended';
+    if(raw&&!raw.split('&').every(pair=>{const [key,value]=pair.toLowerCase().split('=');return keys.includes(key)&&(numberValue.test(value)||publicWords.includes(value));}))return deny('query-policy');
+    return {scope:advanced?'advanced':'extended',reason:''};
   }
+  const imageScope=(...args)=>imageDecision(...args).scope;
+  const reasonLabel=reason=>({'url-length':'URL troppo lungo','url-invalid':'URL non valida','url-authority':'Host o credenziali','sensitive-path':'Percorso sensibile','path-encoding':'Codifica non ammessa','tracking-format':'Tracking o formato escluso','standard':'Copertura Standard','query-syntax':'Sintassi query','query-policy':'Parametri non ammessi',direct:'Originale diretta',compressed:'Compressa',unchanged:'Invariata',cached:'Cache',errors:'Errore proxy',missingHeaders:'Header mancanti'}[reason]||'Altro');
   // RE2 lacks lookahead, and a monolithic allowlist exceeds Chrome's 2 KiB
   // limit. A trie describes the complement of a finite dictionary. Each
   // short guard allows an invalid query to go straight to its origin.
@@ -91,8 +115,8 @@ const Hero = (() => {
   const imagePrefix=(s,scope)=>`${s.server}?op=image&q=${s.quality}&side=${s.maxSide}&gray=${Number(s.mode==='gray')}&scope=${scope}&src=`;
   function imageRequest(s,source) {
     s=normalize(s);if(!s.server||!s.token)throw Error('Configura prima il server HTTPS e il token');
-    const scope=imageScope(source,s.coverage,s.advancedDomains);
-    if(!scope)throw Error('URL non ammesso dalla copertura selezionata: usa una foto pubblica HTTPS con parametri consentiti.');
+    const {scope,reason}=imageDecision(source,s.coverage,s.advancedDomains);
+    if(!scope)throw Error('URL non ammesso: '+reasonLabel(reason)+'. Usa una foto pubblica con parametri consentiti.');
     if(matches(host(source),[host(s.server)]))throw Error('Usa un’immagine su un dominio diverso dal server PHP.');
     return imagePrefix(s,scope)+source;
   }
@@ -127,6 +151,6 @@ const Hero = (() => {
     return out;
   }
   const bytes=n=>{let i=0;n=Math.max(0,Number(n)||0);while(n>=1000&&i<4){n/=1000;i++;}return `${new Intl.NumberFormat('it-IT',{maximumFractionDigits:i?1:0}).format(n)} ${['B','KB','MB','GB','TB'][i]}`;};
-  return {defaults,profiles,empty,host,domain,list,matches,normalize,rules,esc,bytes,endpoint,imageRequest,imageScope,imageSizes,commonKeys,extraKeys,publicWords,localDomains};
+  return {defaults,profiles,empty,host,domain,list,matches,normalize,rules,esc,bytes,endpoint,imageRequest,imageScope,imageDecision,reasonLabel,imageSizes,commonKeys,extraKeys,publicWords,localDomains};
 })();
 if(typeof module!=='undefined')module.exports=Hero;

@@ -21,17 +21,23 @@ function validateUrl(string $url, ?string $imageScope=null): array {
 function validateImageUrl(string $url,array $p,string $scope): void {
     if(!in_array($scope,['standard','extended','advanced'],true))fail(400,'Copertura immagine non valida');
     $path=$p['path']??'';$host=strtolower($p['host']??'');
-    if(!preg_match('~^/[a-z0-9._%+!,;=:@/()\x7e-]+$~iD',$path))fail(400,'Percorso immagine non ammesso');
-    if(preg_match('/%(?:[0134567][0-9a-f]|2[1-9a-f])|(?:token|signature|session|auth|password|credential|secret|jwt|sig|key)=/i',$path))fail(400,'Percorso potenzialmente sensibile');
-    if(preg_match('~(?:^|/)(?:private|secure|auth|oauth|login|account|session|token|signed|download-token|favicon[^/]*|pixel[^/]*|cleardot[^/]*|collect|pagead|generate_204|log204)(?:/|$)|\.(?:svgz?|ico)$|\.\.(?:/|$)~iD',$path)||preg_match('/(?:^|\.)(?:google-analytics\.com|doubleclick\.net)$/D',$host))fail(400,'Percorso riservato, tracking o formato escluso');
+    if(!preg_match('~^/[a-z0-9._%+!,;=:/()\x7e-]+$~iD',$path))fail(400,'Percorso immagine non ammesso');
+    // Allow only unambiguous ASCII escapes (space, slash, colon) and high
+    // octets. Decode once for security checks, never for the outgoing URL.
+    if(preg_match('/%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-9a-e]|[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)/i',$path))fail(400,'Codifica percorso non ammessa');
+    $decoded=rawurldecode($path);
+    if(preg_match('~(?:^|[/; ])(?:private|secure|auth|oauth|login|account|session|token|signed|download-token|favicon[^/]*|pixel[^/]*|cleardot[^/]*|collect|pagead|generate_204|log204|\.\.)(?:[/; ]|$)|\.(?:svgz?|ico)$|(?:token|signature|session|auth|password|credential|secret|jwt|sig|key)=~iD',$decoded)||preg_match('/(?:^|\.)(?:google-analytics\.com|doubleclick\.net)$/D',$host))fail(400,'Percorso riservato, tracking o formato escluso');
+    // Only the outer URL is fetched. Do not follow an embedded URI as a
+    // separate request. Reject obvious local/nonstandard embedded authorities.
+    if(preg_match('~https?://(?:[0-9][0-9.]*|[a-z0-9-]+)(?:[/; ]|$)|https?://[a-z0-9.-]+\.(?:localhost|local|internal|lan|home|test|invalid|example|onion)(?:[/; ]|$)|https?://[^/]*:~i',$decoded))fail(400,'Autorità incorporata non ammessa');
     if($scope==='standard'){
         if($p['scheme']!=='https'||isset($p['query'])||!preg_match('/\.(?:jpe?g|png|webp|avif|gif)$/iD',$path))fail(400,'URL non ammesso in modalità Standard');
         return;
     }
-    if(!isset($p['query']))return;
-    $keys=explode(' ','w h q v x y width height quality id dpr size resize version ver format fm fit auto crop image img');
-    if($scope==='advanced')$keys=[...$keys,...explode(' ','bg background rect orient trim pad rotation rotate lossless progressive sharp sharpen blur scale zoom maxwidth maxheight f c a fl gravity g s t imageid')];
-    $words=explode(' ','jpg jpeg png webp avif gif auto format compress format,compress compress,format crop clip fill scale max min contain cover inside outside center entropy faces top bottom left right true false lossless progressive low medium high default original');
+    if(!isset($p['query'])||$p['query']==='')return;
+    $keys=explode(' ','w h q v x y width height quality id dpr size resize version ver format fm fit auto crop image img imwidth imdensity imformat');
+    if($scope==='advanced')$keys=[...$keys,...explode(' ','bg background rect orient trim pad rotation rotate lossless progressive sharp sharpen blur scale zoom maxwidth maxheight f c a fl gravity g s t imageid fill fill-color fp-x fp-y fp-z facepad')];
+    $words=explode(' ','jpg jpeg png webp avif gif auto format compress format,compress compress,format crop clip fill scale max min contain cover inside outside center entropy faces top bottom left right true false lossless progressive low medium high default original clamp fillmax facearea facearea,fill scale-down pad pjpg solid transparent enhance enhance,compress compress,enhance');
     $raw=preg_replace('/&$/D','',strtolower($p['query']));
     foreach(explode('&',$raw) as $pair){
         if(!preg_match('/^([a-z][a-z0-9_-]*)=([a-z0-9.,-]+)$/D',$pair,$m)||!in_array($m[1],$keys,true)||(!preg_match('/^[0-9]{1,12}(?:[.,-][0-9]{1,12})*$/D',$m[2])&&!in_array($m[2],$words,true)))fail(400,'Parametri URL non consentiti');

@@ -96,3 +96,9 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin-top:8px}
 
 /* The expanded diagnostic includes long status labels and network errors. */
 .popup .diagnostic dt,.popup .diagnostic dd{min-width:0;overflow-wrap:anywhere}
+
+.domain-list{list-style:none;padding:0;margin:8px 0}
+.domain-list li{padding:6px 0;overflow-wrap:anywhere}
+.domain-list li+li{border-top:1px solid var(--line)}
+.domain-list li>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.domain-list small{display:block;margin-top:3px}

@@ -6,6 +6,24 @@ const serial=fn=>{const p=queue.then(fn);queue=p.catch(console.error);return p;}
 let currentSettings;
 const settings=async()=>currentSettings??=Hero.normalize((await api.storage.local.get('settings')).settings);
 let pending={},flushTimer=null;
+// Volatile, bounded diagnosis for the current tab: no paths, queries,
+// persistent browsing history, or telemetry. Cleared on navigation/reset.
+const tabDomains=new Map();
+function recordDomain(tabId,url,reason){
+ if(!Number.isInteger(tabId)||tabId<0)return;
+ const host=Hero.host(url);if(!Hero.domain(host))return;
+ if(!tabDomains.has(tabId)){
+  if(tabDomains.size>=16)tabDomains.delete(tabDomains.keys().next().value);
+  tabDomains.set(tabId,new Map());
+ }
+ const domains=tabDomains.get(tabId);
+ if(!domains.has(host)&&domains.size>=32)return;
+ const counts=domains.get(host)||{};counts[reason]=(counts[reason]||0)+1;domains.set(host,counts);
+}
+function domainSummary(tabId){
+ return [...(tabDomains.get(tabId)||new Map())].map(([host,reasons])=>({host,reasons,total:Object.values(reasons).reduce((a,b)=>a+b,0)})).sort((a,b)=>b.total-a.total).slice(0,8);
+}
+const proxySource=url=>{const i=url.indexOf('&src=');return i<0?'':url.slice(i+5);};
 async function flushStats(){
  if(flushTimer!==null){clearTimeout(flushTimer);flushTimer=null;}
  if(!Object.keys(pending).length)return;
@@ -31,8 +49,8 @@ async function apply(s){
  await api.action.setBadgeText({text:s.enabled?'ON':''});await api.action.setBadgeBackgroundColor({color:'#0d766e'});}
 const init=()=>serial(async()=>{await apply(await settings());});
 api.runtime.onInstalled.addListener(init);api.runtime.onStartup.addListener(init);
-api.tabs.onRemoved.addListener(id=>{serial(()=>clearOverrides(id));});
-api.tabs.onUpdated.addListener((id,change)=>{if(change.status==='loading')serial(()=>clearOverrides(id));});
+api.tabs.onRemoved.addListener(id=>{serial(async()=>{tabDomains.delete(id);await clearOverrides(id);});});
+api.tabs.onUpdated.addListener((id,change)=>{if(change.status==='loading')serial(async()=>{tabDomains.delete(id);await clearOverrides(id);});});
 function isPage(sender){return !!sender.tab&&/^https?:/.test(sender.url||'');}
 async function allow(tabId,url){const u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.href.length>1800)throw Error('URL non supportato');u.hash='';const regex='^'+Hero.esc(u.href)+'$';const check=await api.declarativeNetRequest.isRegexSupported({regex,isCaseSensitive:true});if(!check.isSupported)throw Error('URL troppo complesso');const rules=await api.declarativeNetRequest.getSessionRules();if(rules.some(r=>r.condition.tabIds?.includes(tabId)&&r.condition.regexFilter===regex))return;let id=100;const used=new Set(rules.map(r=>r.id));while(used.has(id))id++;if(rules.length>=500)throw Error('Troppe eccezioni temporanee: ricarica la pagina');await api.declarativeNetRequest.updateSessionRules({addRules:[{id,priority:100,action:{type:'allow'},condition:{tabIds:[tabId],resourceTypes:['image'],regexFilter:regex,isUrlFilterCaseSensitive:true}}]});}
 async function imageTest(s,source){
@@ -57,10 +75,10 @@ api.runtime.onMessage.addListener((m,sender,reply)=>{
  serial(async()=>{
   const s=await settings();
   switch(m.type){
-   case 'get':return {settings:s,stats:await stats()};
+   case 'get':return {settings:s,stats:await stats(),domains:domainSummary(m.tabId)};
    case 'page':{const h=Hero.host(sender.url);return {active:s.enabled&&!Hero.matches(h,s.excluded)&&(!s.only.length||Hero.matches(h,s.only)),mode:s.mode,coverage:s.coverage,advancedDomains:s.advancedDomains,grayDisplay:s.grayDisplay,preserve:s.preserve,click:s.click,proxyHost:Hero.host(s.server),proxyReady:!!(s.server&&s.token),excluded:[...s.excluded,...Hero.localDomains]};}
    case 'save':{const next=Hero.normalize(m.settings);await apply(next);await clearOverrides();await api.storage.local.set({settings:next});currentSettings=next;return {settings:next};}
-   case 'reset':if(flushTimer!==null)clearTimeout(flushTimer);flushTimer=null;pending={};await api.storage.local.set({stats:{...Hero.empty}});return {};
+   case 'reset':if(flushTimer!==null)clearTimeout(flushTimer);flushTimer=null;pending={};tabDomains.clear();await api.storage.local.set({stats:{...Hero.empty}});return {};
    case 'allow':if(!page)throw Error('Solo dalla pagina');if(!s.enabled) return {};await allow(sender.tab.id,m.url);if(m.fallback===true&&['compress','gray'].includes(s.mode))await add({fallback:1});return {};
    case 'csp':if(page&&s.enabled&&['compress','gray'].includes(s.mode))add({csp:1});return {};
    case 'image-test':return await imageTest(m.settings?Hero.normalize(m.settings):s,m.url);
@@ -88,18 +106,21 @@ api.webRequest.onCompleted.addListener(d=>{
   const s=await settings();
   if(!isProxy(s,d.url)){
     if(inScope(s,d)){
-      const permitted=!!Hero.imageScope(d.url,s.coverage,s.advancedDomains);
-      add({[permitted?'direct':'skipped']:1,...(d.fromCache?{originalCache:1}:{})});
+      const decision=Hero.imageDecision(d.url,s.coverage,s.advancedDomains);
+      add({[decision.scope?'direct':'skipped']:1,...(d.fromCache?{originalCache:1}:{})});
+      recordDomain(d.tabId,d.url,decision.scope?'direct':decision.reason);
     }
     return;
   }
-  if(d.statusCode!==200&&d.statusCode!==304){add({errors:1,...(d.statusCode===429?{rateLimited:1}:{}),...(d.statusCode===413?{tooLarge:1}:{})},d.statusCode);return;}
-  if(d.fromCache||d.statusCode===304){add({cached:1},d.statusCode);return;}
+  const record=reason=>recordDomain(d.tabId,proxySource(d.url),reason);
+  if(d.statusCode!==200&&d.statusCode!==304){record('errors');add({errors:1,...(d.statusCode===429?{rateLimited:1}:{}),...(d.statusCode===413?{tooLarge:1}:{})},d.statusCode);return;}
+  if(d.fromCache||d.statusCode===304){record('cached');add({cached:1},d.statusCode);return;}
   const headers=Object.fromEntries((d.responseHeaders||[]).map(h=>[h.name.toLowerCase(),h.value]));
   const sizes=Hero.imageSizes(headers['x-hero-original'],headers['x-hero-result']);
-  if(!sizes){add({missingHeaders:1},d.statusCode);return;}
+  if(!sizes){record('missingHeaders');add({missingHeaders:1},d.statusCode);return;}
   const reason=headers['x-hero-reason'];
+  record(sizes.compressed?'compressed':'unchanged');
   add({...sizes,...(sizes.unchanged&&reason&&reason!=='no-gain'?{unchangedFormat:1}:{})},d.statusCode,reason);
  });
 },filter,['responseHeaders']);
-api.webRequest.onErrorOccurred.addListener(d=>{serial(async()=>{if(isProxy(await settings(),d.url))add({errors:1},0,undefined,d.error);});},filter);
+api.webRequest.onErrorOccurred.addListener(d=>{serial(async()=>{if(isProxy(await settings(),d.url)){recordDomain(d.tabId,proxySource(d.url),'errors');add({errors:1},0,undefined,d.error);}});},filter);

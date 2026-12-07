@@ -26,7 +26,7 @@ try {
     $cache=null;try{$cache=new HeroCache($c);}catch(HeroError $e){if($op!=='check')throw $e;}
     if($op==='check'){
         $webp=extension_loaded('gd')&&function_exists('imagewebp')&&(gd_info()['WebP Support']??false);
-        $curl=extension_loaded('curl');$dom=class_exists('DOM\\HTMLDocument');jsonResponse(['php'=>PHP_VERSION,'apiVersion'=>3,'avif'=>function_exists('imagecreatefromavif')&&(gd_info()['AVIF Support']??false),'webp'=>$webp,'curl'=>$curl,'dom'=>$dom,'exif'=>function_exists('exif_read_data'),'cache'=>$cache!==null,'ready'=>PHP_VERSION_ID>=80400&&$webp&&$curl&&$dom&&$cache!==null,'ttl'=>$c['ttl'],'maxCache'=>$c['max_cache'],'maxInput'=>$c['max_input'],'maxPixels'=>$c['max_pixels'],'requestsPerMinute'=>$c['requests_per_minute']]);
+        $curl=extension_loaded('curl');$dom=class_exists('DOM\\HTMLDocument');jsonResponse(['php'=>PHP_VERSION,'apiVersion'=>4,'avif'=>function_exists('imagecreatefromavif')&&(gd_info()['AVIF Support']??false),'webp'=>$webp,'curl'=>$curl,'dom'=>$dom,'exif'=>function_exists('exif_read_data'),'cache'=>$cache!==null,'ready'=>PHP_VERSION_ID>=80400&&$webp&&$curl&&$dom&&$cache!==null,'ttl'=>$c['ttl'],'maxCache'=>$c['max_cache'],'maxInput'=>$c['max_input'],'maxPixels'=>$c['max_pixels'],'requestsPerMinute'=>$c['requests_per_minute']]);
     }
     if($op==='purge'){$cache->rate();jsonResponse(['removed'=>$cache->purge()]);}
     if($op==='html'){$cache->rate();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — Universal Image Engine (beta)
+- API 4: percorsi CDN con percent-encoding selettivo, query vuote in Estesa/Avanzata, dizionario pubblico ampliato. URL raw preservati, guardie di sicurezza mantenute e aggiornate; cache v3 invariata.
+- Classificazione delle esclusioni centralizzata in JavaScript e validazione PHP indipendente, con regole DNR verificate offline con RE2.
+- Diagnostica temporanea per dominio e motivo nella scheda corrente, senza cronologia persistente.
+- Fixture CDN, test HTTP, parità delle politiche e fixture nativa ampliati; nessuna dipendenza runtime. Ricerca esterna e gate documentati. Collaudo sito reale e Chrome/Firefox ancora aperti.
+
+
 ## 0.1.7 — Browser CI fix
 
 - Corretto il test CDP che selezionava genericamente `background.js` e invocava `apply` fuori dal suo contesto. Identificazione deterministica dell’estensione Linux, verifica di nome, ID e versione, messaggi `get`/`save`/`reset` reali e controllo delle regole installate.

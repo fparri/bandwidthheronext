@@ -1,12 +1,12 @@
-# Bandwidth Hero Next 0.1.7 — Browser CI fix
+# Bandwidth Hero Next 0.2.0 — Universal Image Engine
 
 Personal Data Saver, ispirato a Bandwidth Hero 2.1.4 (licenza MIT originale). Beta tecnica. Manifest V3, JavaScript/HTML/CSS nativi e PHP 8.4+. Nessuna libreria applicativa esterna, database, npm, Composer, bundler o servizio permanente. Node e Python sono utilizzati solo per test e packaging.
 
-## Aggiornamento dalla 0.1.5 (o precedente)
+## Aggiornamento dalla 0.1.7 (o precedente)
 
 1. **Aggiorna prima il motore PHP** con i file del nuovo ZIP. Preserva `config.php`, token e directory cache. Il nuovo motore accetta anche le richieste Standard precedenti.
 2. Estrai lo ZIP dell'estensione nella stessa cartella dell'installazione esistente; ricaricala in `chrome://extensions` o nel gestore del browser. Conservando la cartella/ID, impostazioni e statistiche rimangono disponibili.
-3. In Impostazioni, Verifica connessione: deve indicare **API 3**. Seleziona **Estesa** nel popup, attiva e ricarica una pagina pubblica con Ctrl+F5. Le impostazioni di copertura già salvate sono preservate. Svuota la cache server se vuoi recuperare lo spazio delle vecchie chiavi v2 (la v3 non le riutilizza).
+3. In Impostazioni, Verifica connessione: deve indicare **API 4**. Seleziona **Estesa** nel popup, attiva e ricarica una pagina pubblica con Ctrl+F5. Le impostazioni di copertura già salvate sono preservate. La cache v3 rimane valida: non serve svuotarla per aggiornare.
 4. Per verificare la compressione effettiva, usa Comprimi oppure disattiva il filtro visivo locale in modalità Bianco e nero. Il filtro CSS non implica un risparmio di banda.
 
 ## Funzioni
@@ -33,7 +33,7 @@ URL con parametri sconosciuti, firme, credenziali, query codificate, valori arbi
 
 ### Diagnostica
 
-Il popup separa: tentativi di redirect, escluse dalla politica, originali dirette (incl. ripristini), originali da cache, compresse/invariate, limiti/formati, cache proxy, HTTP 413/429, CSP osservate, errori di rete e ultimo motivo PHP. Sono contatori di eventi osservabili, non conteggi esaustivi o mutuamente esclusivi. Nessun URL o token è registrato nei contatori. Il pulsante Prova compressione immagine interroga lo stesso endpoint, ma non dimostra l'intercettazione su una pagina e non incrementa le statistiche di navigazione. API 3 mostra i limiti configurati. Un errore 429 frequente indica che il limite delle richieste a monte può essere troppo basso per il sito; non aumentarlo indiscriminatamente su hosting condiviso.
+Il popup separa: tentativi di redirect, escluse dalla politica, originali dirette (incl. ripristini), originali da cache, compresse/invariate, limiti/formati, cache proxy, HTTP 413/429, CSP osservate, errori di rete e ultimo motivo PHP. Sono contatori di eventi osservabili, non conteggi esaustivi o mutuamente esclusivi. Nessun URL o token è registrato nei contatori. Il pulsante Prova compressione immagine interroga lo stesso endpoint, ma non dimostra l'intercettazione su una pagina e non incrementa le statistiche di navigazione. API 4 mostra i limiti configurati. Un errore 429 frequente indica che il limite delle richieste a monte può essere troppo basso per il sito; non aumentarlo indiscriminatamente su hosting condiviso.
 
 ### Limiti reali
 
@@ -55,11 +55,14 @@ node tests/browser.test.mjs       # Node 22+, Chromium/Chrome for Testing, OpenS
 python3 scripts/package.py
 ```
 
-Il test reale del browser e i test GD/DOM/cURL completi non sono stati completati nell'ambiente di preparazione della 0.1.7; vedi [TEST-RESULTS.md](TEST-RESULTS.md). La release resta beta. GitHub Actions deve passare prima di considerare validata la pipeline. Non è stata pubblicata, firmata o distribuita sugli store.
+Il test reale del browser e i test GD/DOM/cURL completi non sono stati completati nell'ambiente di preparazione della 0.2.0; vedi [TEST-RESULTS.md](TEST-RESULTS.md). La release resta beta. GitHub Actions deve passare prima di considerare validata la pipeline. Non è stata pubblicata, firmata o distribuita sugli store.
 
 ## Sorgenti
 
 `extension/` codice WebExtensions comune; `server/` PHP; `scripts/` packaging/test; `tests/` test senza librerie; `.github/workflows/` CI; `LICENSE` MIT originale.
 
-### Aggiornamento 0.1.7
-Correzione del test Chromium: identifica l’estensione dal manifest e dal percorso, usa una pagina di estensione e `chrome.runtime.sendMessage` per salvataggio e statistiche, verifica le regole DNR installate. Nessun aggiornamento PHP necessario (API 3 invariata).
+### Novità 0.2.0
+
+Percorsi CDN percent-encoded (spazio, due punti, slash e ottetti alti già ammessi) e query vuote in Estesa/Avanzata; URL sorgente preservato byte per byte. Il percorso `thimg/.../smart/https%3A//...` usato da CDN di quotidiani è ora ammissibile se rispetta le altre guardie. Aggiunti parametri pubblici tipizzati per CDN, senza whitelist speciale per La Stampa. Restano esclusi delimitatori ambigui, doppia codifica, percorsi sensibili riconoscibili e query arbitrarie. Non è possibile stabilire con certezza la natura pubblica di ogni URL: il proxy va usato su siti pubblici.
+
+Nel popup, **Diagnostica e statistiche HTML → Domini della scheda e motivi** mostra fino a 8 domini con eventi e ragioni osservate. Registro temporaneo in memoria, limitato a 16 schede e 32 domini per scheda; si perde al riavvio del worker, alla navigazione o al reset. Nessuna cronologia persistente, URL completo o query memorizzati in questo registro. Non è un censimento esaustivo. Per La Stampa, prova Comprimi / Estesa, Ctrl+F5, poi aggiorna la diagnosi. Controlla in Rete le immagini dirette, il proxy, i codici HTTP e le CSP. La compatibilità sul sito reale non è ancora misurata.
