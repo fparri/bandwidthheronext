@@ -1,48 +1,48 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Impostazioni · Bandwidth Hero</title><link rel="stylesheet" href="ui.css">
+  <title>Settings · FeatherTrim</title><link rel="stylesheet" href="ui.css">
   <script defer src="core.js"></script><script defer src="ui.js"></script><script defer src="options.js"></script>
 </head>
 <body class="settings">
 <main>
-  <header class="topbar"><img src="icons/icon.png" alt=""><div><h1>Impostazioni</h1><small>Bandwidth Hero Next · Server personale</small></div></header>
+  <header class="topbar"><img src="icons/icon128.png" alt=""><div><h1>Settings</h1><small>FeatherTrim · Self-hosted</small></div></header>
   <form id="form">
     <section aria-labelledby="connectionTitle">
-      <h2 id="connectionTitle">1. Connessione PHP</h2>
-      <label for="server">Endpoint HTTPS</label><input id="server" type="url" placeholder="https://esempio.it/hero/index.php" autocomplete="off">
-      <label for="token">Token · 64 caratteri esadecimali</label><input id="token" type="password" autocomplete="off" spellcheck="false">
-      <small>Il token è conservato localmente e non incluso nell’esportazione.</small>
-      <div class="buttons"><button type="button" class="secondary" id="check">Verifica connessione</button><button type="button" class="secondary" id="purge">Svuota cache server</button></div>
+      <h2 id="connectionTitle">1. PHP connection</h2>
+      <label for="server">HTTPS endpoint</label><input id="server" type="url" placeholder="https://example.com/hero/index.php" autocomplete="off">
+      <label for="token">Token · 64 hexadecimal characters</label><input id="token" type="password" autocomplete="off" spellcheck="false">
+      <small>The token is stored locally and excluded from exports.</small>
+      <div class="buttons"><button type="button" class="secondary" id="check">Check connection</button><button type="button" class="secondary" id="purge">Clear server cache</button></div>
       <p id="diagnostics" class="status" role="status"></p>
     </section>
     <section aria-labelledby="compressionTitle">
-      <h2 id="compressionTitle">2. Copertura e qualità</h2>
-      <label for="coverage">Intercettazione immagini</label><select id="coverage"><option value="standard">Standard · URL tradizionali</option><option value="extended">Estesa · URL dinamici e parametri pubblici misti</option><option value="advanced">Avanzata · parametri aggiuntivi su CDN autorizzate</option></select>
-      <p class="muted">Estesa è consigliata per siti pubblici. URL con firme, token, nomi o valori non riconosciuti restano sulla fonte. Non è possibile riconoscere ogni URL privata.</p>
-      <div id="advancedArea" hidden><label for="advancedDomains">Domini CDN autorizzati · uno per riga</label><textarea id="advancedDomains" spellcheck="false" placeholder="cdn.esempio.it"></textarea><small>Solo questi host sorgente ricevono la regola più ampia. Gli altri usano Estesa. Non inserire siti privati.</small></div>
-      <label class="check"><input id="grayDisplay" type="checkbox"> In modalità bianco e nero, applica anche un filtro visivo locale</label>
-      <small>Il filtro CSS sugli elementi immagine non risparmia banda.</small>
-      <details><summary>Qualità personalizzata</summary><div class="grid fields"><div><label for="quality">Qualità WebP (10–95)</label><input id="quality" type="number" min="10" max="95" required></div><div><label for="maxSide">Lato lungo massimo (px)</label><input id="maxSide" type="number" min="0" max="4096" required></div></div><small>0 = nessun ridimensionamento. Modificando i valori viene attivato il profilo Personalizzato.</small></details>
+      <h2 id="compressionTitle">2. Coverage and quality</h2>
+      <label for="coverage">Image interception</label><select id="coverage"><option value="standard">Standard · Traditional URLs</option><option value="extended">Extended · Dynamic URLs and known public parameters</option><option value="public">Public CDNs · Flexible queries (opt-in)</option></select>
+      <p class="muted">Extended is recommended for everyday browsing. Public CDN mode allows broader queries only on selected domains; opaque values may contain private data.</p>
+      <div id="cdnArea" hidden><label for="cdnDomains">Authorized CDN domains · one per line</label><textarea id="cdnDomains" spellcheck="false" placeholder="cdn.example.com"></textarea><small>Source hosts and subdomains; others use Extended. Public CDN mode authorizes sending unfamiliar query parameters to your server. Use public image CDNs only, never private services.</small></div>
+      <label class="check"><input id="grayDisplay" type="checkbox"> In grayscale mode, also apply a local visual filter</label>
+      <small>The CSS filter on image elements does not save data.</small>
+      <details><summary>Custom quality</summary><div class="grid fields"><div><label for="quality">WebP quality (10–95)</label><input id="quality" type="number" min="10" max="95" required></div><div><label for="maxSide">Maximum long edge (px)</label><input id="maxSide" type="number" min="0" max="4096" required></div></div><small>0 = no resizing. Changing these values activates the Custom profile.</small></details>
     </section>
     <section aria-labelledby="privacyTitle">
-      <h2 id="privacyTitle">3. Privacy e compatibilità</h2>
-      <label for="only">Limita alle pagine di questi domini · uno per riga</label><textarea id="only" spellcheck="false" placeholder="esempio.it"></textarea><small>Consigliato: specifica una lista di siti pubblici. Vuoto = tutte le pagine ammesse.</small>
-      <label for="excluded">Domini esclusi · uno per riga</label><textarea id="excluded" spellcheck="false" placeholder="webmail.esempio.it"></textarea><small>Esclusi come pagine e come fonti delle risorse. I sottodomini sono inclusi.</small>
-      <p class="muted">Il server riceve gli URL delle immagini, non i cookie del sito. Non utilizzare su servizi autenticati, intranet o dati riservati. Le protezioni CSP dei siti restano attive.</p>
+      <h2 id="privacyTitle">3. Privacy and compatibility</h2>
+      <label for="only">Limit to pages on these domains · one per line</label><textarea id="only" spellcheck="false" placeholder="example.com"></textarea><small>Recommended: list public sites. Empty = all eligible pages.</small>
+      <label for="excluded">Excluded domains · one per line</label><textarea id="excluded" spellcheck="false" placeholder="webmail.example.com"></textarea><small>Excluded as pages and resource sources. Includes subdomains.</small>
+      <p class="muted">The server receives image URLs, not site cookies. Do not use on authenticated services, intranets or confidential data. Site CSP protections remain enabled.</p>
     </section>
     <section aria-labelledby="testTitle">
-      <h2 id="testTitle">Diagnostica</h2>
-      <label for="testImageUrl">URL immagine pubblica di prova</label><input id="testImageUrl" type="url" placeholder="https://cdn.esempio.it/foto.jpg?width=800" autocomplete="off">
-      <small>Usa un URL ammesso dalla copertura selezionata. Il test non aggiorna i contatori di navigazione.</small>
-      <div class="buttons"><button type="button" class="secondary" id="testImage">Prova compressione immagine</button></div>
+      <h2 id="testTitle">Diagnostics</h2>
+      <label for="testImageUrl">Public test image URL</label><input id="testImageUrl" type="url" placeholder="https://cdn.example.com/photo.jpg?width=800" autocomplete="off">
+      <small>Use a URL allowed by the selected coverage. This test does not update browsing counters.</small>
+      <div class="buttons"><button type="button" class="secondary" id="testImage">Test image compression</button></div>
       <p id="imageDiagnostics" class="status" role="status"></p>
     </section>
-    <div class="savebar"><button type="submit" id="save">Salva impostazioni</button><button type="button" class="secondary" id="export">Esporta JSON</button><button type="button" class="secondary" id="import">Importa JSON</button></div>
+    <div class="savebar"><button type="submit" id="save">Save settings</button><button type="button" class="secondary" id="export">Export JSON</button><button type="button" class="secondary" id="import">Import JSON</button></div>
     <input id="file" type="file" accept="application/json,.json" hidden><p id="status" class="status" role="status" aria-live="polite"></p>
   </form>
-  <footer>Configurazione locale · HTML Lite su richiesta · v0.2.1</footer>
+  <footer>Local settings · HTML Lite on demand · v0.4.1</footer>
 </main>
 </body>
 </html>

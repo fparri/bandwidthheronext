@@ -1,4 +1,4 @@
 # Apache: deny direct access to implementation/configuration files. No rewrite required.
-<FilesMatch "^(config.*\.php|lib\.php|cache\.php|INSTALL\.md|LICENSE)$">
+<FilesMatch "^(config.*\.php|lib\.php|cache\.php|INSTALL\.md|NOTICE\.md|LICENSE(?:-MIT)?)$">
     Require all denied
 </FilesMatch>

@@ -4,23 +4,23 @@ let state, tab, busy = false;
 const controls = ['enabled','media','fonts','preserve','click','grayDisplay','mode','profile','coverage','excluded'];
 const compression = () => ['compress','gray'].includes(state.mode);
 const hints = {
-  standard: 'Solo file HTTPS con estensione.',
-  extended: 'Immagini pubbliche, percorsi CDN codificati e parametri noti.',
-  advanced: 'Più parametri sulle CDN autorizzate.'
+  standard: 'HTTPS files with recognized extensions only.',
+  extended: 'Public images, encoded CDN paths and known parameters.',
+  public: 'Flexible queries on authorized public CDNs only.'
 };
 function showStats(s) {
   const saved = Math.max(0, s.original-s.received), pct = s.original ? 100*saved/s.original : 0;
   $('saved').textContent = Hero.bytes(saved);
   $('percent').textContent = Math.round(pct)+'%';
   $('bar').style.width = pct+'%';
-  $('traffic').textContent = `${Hero.bytes(s.original)} originali · ${Hero.bytes(s.received)} ricevuti`;
-  for (const k of ['compressed','blocked']) $(k).textContent = s[k].toLocaleString('it-IT');
-  const entries = [['Tentativi redirect',s.attempted],['Escluse dalla politica',s.skipped],['Originali dirette (incl. ripristini)',s.direct],['Originali da cache',s.originalCache],['Invariate',s.unchanged],['Invariate per limiti/formato*',s.unchangedFormat],['Cache proxy nel browser',s.cached],['Errori proxy',s.errors],['Limite richieste (429)',s.rateLimited],['Input troppo grande (413)',s.tooLarge],['CSP rilevate',s.csp],['Intestazioni mancanti',s.missingHeaders],['Ripristini tentati',s.fallback],['Ultimo HTTP',s.lastHttp||'—'],['Ultimo esito PHP',s.lastReason||'—'],['Ultimo errore rete',s.lastNetworkError||'—']];
+  $('traffic').textContent = `${Hero.bytes(s.original)} original · ${Hero.bytes(s.received)} received`;
+  for (const k of ['compressed','blocked']) $(k).textContent = s[k].toLocaleString('en-US');
+  const entries = [['Redirect attempts',s.attempted],['Excluded by policy',s.skipped],['Direct originals (incl. fallbacks)',s.direct],['Cached originals',s.originalCache],['Unchanged',s.unchanged],['Unchanged: limits/format*',s.unchangedFormat],['Browser proxy cache',s.cached],['Proxy errors',s.errors],['Rate limit (429)',s.rateLimited],['Input too large (413)',s.tooLarge],['CSP violations observed',s.csp],['Missing headers',s.missingHeaders],['Fallback attempts',s.fallback],['Last HTTP',s.lastHttp||'—'],['Last PHP result',s.lastReason||'—'],['Last HTTP error',s.lastErrorHttp||'—'],['Last error reason',s.lastErrorReason||'—'],['Last network error',s.lastNetworkError||'—']];
   $('imageStats').replaceChildren(...entries.flatMap(([label,value]) => {
     const dt=document.createElement('dt'), dd=document.createElement('dd');
     dt.textContent=label; dd.textContent=String(value); return [dt,dd];
   }));
-  $('htmlStats').textContent = `HTML Lite: ${s.html} pagine · ${Hero.bytes(s.htmlOriginal)} sorgente → ${Hero.bytes(s.htmlResult)} JSON prima di gzip. Contatori diagnostici non additivi. *Incluse immagini invariate senza motivazione nota.`;
+  $('htmlStats').textContent = `HTML Lite: ${s.html} pages · ${Hero.bytes(s.htmlOriginal)} source → ${Hero.bytes(s.htmlResult)} JSON before gzip. Diagnostic counters overlap. *Includes unchanged images with unknown reasons.`;
 }
 function showDomains(domains=[]){
   const rows=domains.map(({host,reasons,total})=>{
@@ -31,7 +31,7 @@ function showDomains(domains=[]){
     detail.textContent=Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([reason,n])=>`${Hero.reasonLabel(reason)}: ${n}`).join(' · ');
     item.append(row,detail);return item;
   });
-  if(!rows.length){const item=document.createElement('li');item.textContent='Nessun evento in memoria';rows.push(item);}
+  if(!rows.length){const item=document.createElement('li');item.textContent='No events in memory';rows.push(item);}
   $('domainStats').replaceChildren(...rows);
 }
 function render() {
@@ -40,14 +40,14 @@ function render() {
   }
   // The profile remains available in block mode so that changing from Extreme is straightforward.
   $('coverageArea').hidden=!compression(); $('grayArea').hidden=state.mode!=='gray'; $('blockArea').hidden=state.mode!=='block';
-  $('coverageHint').textContent=hints[state.coverage]+(state.coverage==='advanced'&&!state.advancedDomains.length?' Nessuna CDN configurata: equivale a Estesa.':'');
+  $('coverageHint').textContent=hints[state.coverage]+(state.coverage==='public'&&!state.cdnDomains.length?' No CDNs configured: add them in Settings.':'');
   const h=Hero.host(tab?.url), web=/^https?:/.test(tab?.url||'');
   $('excluded').disabled=!Hero.domain(h); $('excluded').checked=Hero.matches(h,state.excluded);
   $('reader').disabled=!state.server||!state.token||!web; $('reload').disabled=!web; $('restoreAll').disabled=!web||!state.enabled;
-  if(state.enabled&&compression()&&(!state.server||!state.token))status('Configura il server per comprimere.');
-  else if(Hero.matches(h,state.excluded)||h&&h===Hero.host(state.server))status('Sito escluso dal risparmio.');
-  else if(state.only.length&&!Hero.matches(h,state.only))status('Sito fuori dall’elenco consentito.');
-  else status(state.enabled?'Regole attive · ricarica per applicarle.':'Risparmio sospeso.');
+  if(state.enabled&&compression()&&(!state.server||!state.token))status('Set up your server to compress images.');
+  else if(Hero.matches(h,state.excluded)||h&&h===Hero.host(state.server))status('Data saving excluded on this site.');
+  else if(state.only.length&&!Hero.matches(h,state.only))status('Site not on the allowlist.');
+  else status(state.enabled?'Rules active · reload to apply.':'Data saving paused.');
 }
 async function save(key) {
   if(busy){render();return;}
@@ -58,6 +58,7 @@ async function save(key) {
       const h=Hero.host(tab?.url);
       next.excluded=$('excluded').checked?[...state.excluded,h]:state.excluded.filter(x=>!(h===x||h.endsWith('.'+x)));
     } else next[key]=$(key).type==='checkbox'?$(key).checked:$(key).value;
+    if(key==='coverage'&&next.coverage==='public'&&state.coverage!=='public'&&!confirm('Allow broader queries on configured CDNs? Use public image domains only.')){render();return;}
     if(key==='profile'){
       if(next.profile!=='extreme'&&next.mode==='block'&&state.profile==='extreme')next.mode='compress';
       if(next.profile==='extreme')Object.assign(next,{mode:'block',preserve:true,media:true,fonts:true});
@@ -74,8 +75,8 @@ async function init(){
   $('domainDetails').addEventListener('toggle',()=>{if($('domainDetails').open)void refreshDomains().catch(e=>status(e.message,true));});
   $('refreshDomains').addEventListener('click',()=>run($('refreshDomains'),refreshDomains));
   for(const k of controls)$(k).addEventListener('change',()=>save(k));
-  $('reset').addEventListener('click',()=>{if(confirm('Azzerare i contatori? Cache e impostazioni restano invariate.'))run($('reset'),async()=>{await call('reset');showStats(Hero.empty);showDomains();});});
-  $('restoreAll').addEventListener('click',()=>run($('restoreAll'),async()=>{await api.tabs.sendMessage(tab.id,{type:'restore-all'});status('Ripristino richiesto nelle pagine e nei frame raggiungibili.');}));
+  $('reset').addEventListener('click',()=>{if(confirm('Reset counters? Cache and settings will be kept.'))run($('reset'),async()=>{await call('reset');showStats(Hero.empty);showDomains();});});
+  $('restoreAll').addEventListener('click',()=>run($('restoreAll'),async()=>{await api.tabs.sendMessage(tab.id,{type:'restore-all'});status('Restore requested in reachable pages and frames.');}));
   $('reload').addEventListener('click',()=>run($('reload'),async()=>{await api.tabs.reload(tab.id);window.close();}));
   $('options').addEventListener('click',()=>api.runtime.openOptionsPage());
   $('reader').addEventListener('click',()=>api.tabs.create({url:api.runtime.getURL('reader.html')+'#'+encodeURIComponent(tab.url)}));

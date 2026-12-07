@@ -12,8 +12,8 @@ $strict=in_array('--full',$argv,true);
 if(function_exists('imagewebp')){$im=imagecreatetruecolor(800,600);imagefilledrectangle($im,0,0,800,600,imagecolorallocate($im,35,180,90));ob_start();imagepng($im,null,0);$png=ob_get_clean();$r=imageResult($png,65,400,false,10000000);check($r['mime']==='image/webp','webp');check(strlen($r['data'])<strlen($png),'webp gain');$dim=getimagesizefromstring($r['data']);check($dim[0]===400&&$dim[1]===300,'resize');$big=imageResult($png,65,400,false,10);check($big['data']===$png&&$big['reason']==='pixel-limit','pixel limit safely passes original');echo "GD: OK\n";}elseif($strict)throw new RuntimeException('GD missing');else echo "GD: SKIP (not installed)\n";
 if(class_exists('DOM\\HTMLDocument')){$r=htmlResult('<!doctype html><title>Test</title><article><h1>Titolo</h1><p>Ciao</p><script>evil()</script></article>');check($r['title']==='Test'&&in_array('Ciao',$r['paragraphs'],true)&&!str_contains(implode(' ',$r['paragraphs']),'evil'),'reader');$r=htmlResult('<!doctype html><meta charset="utf-8"><title>HTML Lite</title><main><p>Primo<p>Secondo<script>evil()</script></main>');check($r['title']==='HTML Lite'&&$r['paragraphs']===['Primo','Secondo'],'reader HTML5 implicit paragraph closing');echo "DOM: OK\n";}elseif($strict)throw new RuntimeException('DOM missing');else echo "DOM: SKIP (not installed)\n";
 if($strict)check(extension_loaded('curl')&&function_exists('exif_read_data'),'curl/exif missing');echo "PHP security/cache: OK\n";
-foreach(json_decode(file_get_contents(__DIR__.'/image-policy.json'),true,512,JSON_THROW_ON_ERROR) as [$url,$standard,$extended,$advanced]){
-    foreach(['standard'=>$standard,'extended'=>$extended,'advanced'=>$advanced] as $scope=>$expected){
+foreach(json_decode(file_get_contents(__DIR__.'/image-policy.json'),true,512,JSON_THROW_ON_ERROR) as [$url,$standard,$extended]){
+    foreach(['standard'=>$standard,'extended'=>$extended] as $scope=>$expected){
         try{validateUrl($url,$scope);$actual=true;}catch(HeroError){$actual=false;}
         check($actual===$expected,"Coverage $scope: $url");
     }
@@ -47,3 +47,5 @@ check(redirectTarget('https://cdn.example.com/a/b.jpg','?w=800')==='https://cdn.
 check(redirectTarget('http://cdn.example.com/a.jpg','https://cdn.example.com/a.jpg')==='https://cdn.example.com/a.jpg','upgrade redirect');
 try{redirectTarget('https://cdn.example.com/a.jpg','http://cdn.example.com/a.jpg');throw new RuntimeException('downgrade allowed');}catch(HeroError $e){check($e->status===403,'downgrade blocked');}
 echo "GIF structure and redirect resolution: OK\n";
+
+try{imageParameters('op=image&q=65&side=1920&gray=0&scope=advanced&src=https://cdn.example.com/a.jpg');throw new RuntimeException('Removed scope accepted');}catch(HeroError $e){check($e->status===400,'removed scope rejected');}

@@ -1,13 +1,17 @@
-# Bandwidth Hero Next 0.2.1 — Public Format Flags
+# FeatherTrim 0.4.1 — Browse lighter
 
 Personal Data Saver, ispirato a Bandwidth Hero 2.1.4 (licenza MIT originale). Beta tecnica. Manifest V3, JavaScript/HTML/CSS nativi e PHP 8.4+. Nessuna libreria applicativa esterna, database, npm, Composer, bundler o servizio permanente. Node e Python sono utilizzati solo per test e packaging.
 
-## Aggiornamento dalla 0.1.7 (o precedente)
+## Aggiornamento da WebFeather 0.4.0 o precedenti
 
-1. **Aggiorna prima il motore PHP** con i file del nuovo ZIP. Preserva `config.php`, token e directory cache. Il nuovo motore accetta anche le richieste Standard precedenti.
+1. Aggiorna il motore PHP facoltativamente per il nuovo User-Agent FeatherTrim e i messaggi in inglese; API 8 resta compatibile con WebFeather 0.4.0 e 0.3.1. Preserva `config.php`, token e directory cache. Il nuovo motore accetta anche le richieste Standard precedenti.
 2. Estrai lo ZIP dell'estensione nella stessa cartella dell'installazione esistente; ricaricala in `chrome://extensions` o nel gestore del browser. Conservando la cartella/ID, impostazioni e statistiche rimangono disponibili.
-3. In Impostazioni, Verifica connessione: deve indicare **API 5**. Seleziona **Estesa** nel popup, attiva e ricarica una pagina pubblica con Ctrl+F5. Le impostazioni di copertura già salvate sono preservate. La cache v3 rimane valida: non serve svuotarla per aggiornare.
+3. In Settings, Check connection: deve indicare **API 8**. Seleziona **Extended** nel popup, attiva e ricarica una pagina pubblica con Ctrl+F5. Standard, Estesa e CDN pubbliche restano invariate; la vecchia Avanzata migra a Estesa. Domini CDN, token e statistiche sono preservati. La cache v3 rimane valida: non serve svuotarla per aggiornare.
 4. Per verificare la compressione effettiva, usa Comprimi oppure disattiva il filtro visivo locale in modalità Bianco e nero. Il filtro CSS non implica un risparmio di banda.
+
+## Identità e licenza
+
+FeatherTrim — Browse lighter. Nuova icona originale vettoriale e PNG per browser, UI interamente in inglese. Licenza GPL-3.0-or-later per la distribuzione complessiva; conserva integralmente l’avviso MIT upstream in LICENSE-MIT e NOTICE.md. FeatherTrim sostituisce WebFeather dopo una ricerca preliminare; disponibilità marchio/store non verificata definitivamente. Non cambiare cartella di installazione o ID Gecko durante l’aggiornamento. I nomi interni Hero e gli header X-Hero-* sono mantenuti deliberatamente per compatibilità.
 
 ## Funzioni
 
@@ -15,7 +19,7 @@ Personal Data Saver, ispirato a Bandwidth Hero 2.1.4 (licenza MIT originale). Be
 - Blocco prima del download con segnaposto SVG locale e recupero singola immagine/contenuto della pagina. Dimensioni conservate se definite da HTML/CSS; non si possono conoscere esattamente quelle intrinseche delle immagini non scaricate. Ripristino su errore per elementi img raggiungibili, non garantito per background CSS. Blocco opzionale di media/font, non di ogni stream via fetch/XHR.
 - HTML Lite su richiesta: testo selezionato di una pagina pubblica, restituito in JSON con gzip quando disponibile. Non è un proxy HTML trasparente. Il browser negozia già gzip/Brotli/Zstd con i siti.
 - Statistiche locali persistenti e reset. I byte risparmiati sono la differenza tra payload originario ricevuto dal proxy e payload restituito, **non** la fatturazione della rete: overhead, cache e compressione HTTP originaria non sono misurati esattamente. Le immagini bloccate si contano quando osservabili; i byte ignoti non si stimano. Il filtro CSS in bianco e nero non produce risparmio. Le richieste osservate durante un reset possono arrivare dopo il reset. Le statistiche vengono raggruppate per ridurre le scritture locali; una chiusura improvvisa può perdere gli ultimi eventi non salvati.
-- UI italiana, popup 376 px, dark/light automatici, componenti nativi con focus visibile, diagnostica espandibile, configurazione JSON senza token. Cache privata su file (TTL 7 giorni, quota 250 MiB, GC durante le richieste). Diagnostica PHP e test diretto del compressore.
+- UI inglese, popup 376 px, dark/light automatici, componenti nativi con focus visibile, diagnostica espandibile, configurazione JSON senza token. Cache privata su file (TTL 7 giorni, quota 250 MiB, GC durante le richieste). Diagnostica PHP e test diretto del compressore.
 
 ## Copertura: nuovo motore generalizzato
 
@@ -25,15 +29,17 @@ Il tipo di risorsa `image` classificato dal browser è il segnale principale. No
 |---|---|
 | Standard | File raster HTTPS con suffisso, senza query. |
 | Estesa | Risorse image HTTP(S) pubbliche, anche senza estensione, con tutte le combinazioni dei nomi e valori pubblici riconosciuti e flag di formato senza valore. Consigliata per siti pubblici. |
-| Avanzata | Estesa più nomi CDN aggiuntivi solo sui domini esplicitamente autorizzati. Se nessuna CDN è configurata equivale a Estesa. |
+| CDN pubbliche (opt-in) | Query più flessibili soltanto sugli host sorgente autorizzati e sottodomini, tramite HTTPS. Gli altri host restano in Estesa. |
 
-Esempio ora ammesso in Estesa: `https://cdn.esempio.it/photo?id=123&v=42&width=800&format=webp&fit=scale&auto=format,compress&dpr=1.5`. Il dizionario consente parametri di dimensione, qualità, formato, crop, versione e identificativi numerici, con valori numerici brevi (anche decimali o liste) o parole pubbliche note. Avanzata aggiunge ad esempio `rect`, `orient`, `trim`, `pad`, `scale`, `zoom`. I valori sono una grammatica di trasporto, non la validazione della semantica di ogni CDN: un parametro valido per noi può non essere riconosciuto dall'origine.
+Estesa continua ad accettare tutte le combinazioni dei parametri noti, i flag raster senza `=` e la provenienza documentata Wikimedia. CDN pubbliche supera il dizionario dei nomi e dei valori sulle sole CDN che autorizzi, senza eliminare o riscrivere query. Ammette nomi ASCII e valori con lettere, numeri, segni `._~,+:-` e `%2C`, `%3A`, `%20` selettivi. Esempi: `?crop=16%3A9&custom=opaque-value`, `?q=tbn:ANd9GcT_example`. Sono esempi di ammissibilità, non prove di download reale. Restano esclusi i delimitatori ambigui e le chiavi riconoscibili di autenticazione, firma, sessione, segreti, identità o controllo proxy. Non è possibile identificare ogni valore privato: questa modalità **richiede consenso esplicito** e non va usata su CDN private o con dati riservati. La lista è una politica client, non una ACL server.
 
-URL con parametri sconosciuti, firme, credenziali, query codificate, valori arbitrari, percorsi privati/tracking riconoscibili, host locali riconoscibili e URL non HTTP(S) non vengono intenzionalmente inoltrati. Non si può determinare se ogni URL è pubblica: anche un ID numerico o una path possono essere sensibili. Configura i domini consentiti nelle Impostazioni, escludi servizi autenticati, webmail, home banking e intranet. Non usare il proxy su dati riservati. Il server valida DNS e IP pubblici e fissa l'IP ad ogni hop; il token non è nella query. L'hosting può registrare gli URL nei log.
+Per provarla: Impostazioni → Copertura e qualità → **CDN pubbliche** → inserisci, uno per riga, soltanto host di immagini pubbliche che vuoi autorizzare. Per esempio `www.gedistatic.it`, `www.gelestatic.it`, `thumb.wikimedia.org`, `upload.wikimedia.org` (nessuna lista aggiunta automaticamente). Salva e conferma; gli altri host continuano a usare Estesa. Selezionando CDN pubbliche con lista vuota si ottiene Estesa. Per tornare alla politica precedente, seleziona Estesa. La vecchia Avanzata è stata rimossa: gli utenti migrati possono selezionare CDN pubbliche e confermare il consenso se desiderano riattivare la copertura più ampia.
+
+Le protezioni dei percorsi, SSRF, DNS pinning, TLS, token, cache e assenza di inoltro delle credenziali rimangono. URL con parametri sconosciuti sono esclusi in Estesa; in CDN pubbliche il consenso vale solo sui domini inseriti. Usa le liste di pagine consentite ed escluse: non usare il proxy su servizi autenticati, webmail, home banking o intranet. L'hosting può registrare gli URL nei log. Query sconosciute non sono un'indicazione di sicurezza; il controllo dei nomi è euristico. Non allargare le regole per aggirare protezioni dell'origine.
 
 ### Diagnostica
 
-Il popup separa: tentativi di redirect, escluse dalla politica, originali dirette (incl. ripristini), originali da cache, compresse/invariate, limiti/formati, cache proxy, HTTP 413/429, CSP osservate, errori di rete e ultimo motivo PHP. Sono contatori di eventi osservabili, non conteggi esaustivi o mutuamente esclusivi. Nessun URL o token è registrato nei contatori. Il pulsante Prova compressione immagine interroga lo stesso endpoint, ma non dimostra l'intercettazione su una pagina e non incrementa le statistiche di navigazione. API 4 mostra i limiti configurati. Un errore 429 frequente indica che il limite delle richieste a monte può essere troppo basso per il sito; non aumentarlo indiscriminatamente su hosting condiviso.
+Il popup separa: tentativi di redirect, escluse dalla politica, originali dirette (incl. ripristini), originali da cache, compresse/invariate, limiti/formati, cache proxy, HTTP 413/429, CSP osservate, errori di rete e ultimo motivo PHP. API 8 aggiunge l’ultimo errore HTTP e la sua causa, separati dall’ultima risposta riuscita; se il browser rende disponibili le intestazioni prima di un errore ORB, il proxy espone `X-Hero-Error` con causa sintetica. Nessuna disabilitazione di ORB e nessuna garanzia di disponibilità delle intestazioni in ogni caso. Sono contatori di eventi osservabili, non conteggi esaustivi o mutuamente esclusivi. Nessun URL o token è registrato nei contatori. Il pulsante Prova compressione immagine interroga lo stesso endpoint, ma non dimostra l'intercettazione su una pagina e non incrementa le statistiche di navigazione. La diagnostica mostra i limiti configurati. Un errore 429 frequente indica che il limite delle richieste a monte può essere troppo basso per il sito; non aumentarlo indiscriminatamente su hosting condiviso.
 
 ### Limiti reali
 
@@ -41,11 +47,11 @@ Chrome MV3 usa DNR e non offre a un'estensione ordinaria la riscrittura generale
 
 ## Installazione
 
-Chrome/Edge/Brave: estrai `bandwidth-hero-chromium.zip`, apri `chrome://extensions`, attiva Modalità sviluppatore, carica la cartella con `manifest.json`. Firefox 140+: estrai `bandwidth-hero-firefox.zip`, apri `about:debugging#/runtime/this-firefox`, carica temporaneamente `manifest.json`; per installazione permanente standard serve firma Mozilla. Il blocco locale funziona anche senza server. Per PHP vedi [SERVER.md](SERVER.md). Il risparmio è inizialmente disattivato.
+Chrome/Edge/Brave: estrai `feathertrim-chromium.zip`, apri `chrome://extensions`, attiva Modalità sviluppatore, carica la cartella con `manifest.json`. Firefox 140+: estrai `feathertrim-firefox.zip`, apri `about:debugging#/runtime/this-firefox`, carica temporaneamente `manifest.json`; per installazione permanente standard serve firma Mozilla. Il blocco locale funziona anche senza server. Per PHP vedi [SERVER.md](SERVER.md). Il risparmio è inizialmente disattivato.
 
 ## GitHub Actions e test
 
-Carica tutto il contenuto dello ZIP sorgente, inclusa `.github/`, nella radice di un repository GitHub. Actions → **Validate and package**. Il workflow esegue prima lo smoke test Chrome for Testing (regole native e fixture locale HTTPS con redirect reali, header di autenticazione, query miste, CSS/iframe, esclusioni, blocco e popup), poi PHP 8.4 con moduli, JavaScript, parità DNR/JS/PHP e test HTTP, e pubblica i tre ZIP con SHA256 nell'artifact `bandwidth-hero-next`. Lo smoke test è anche avviabile separatamente. La fixture usa un certificato effimero di test e un proxy simulato in loopback, non il tuo hosting; le deroghe TLS valgono solo nel processo browser di test, mai nel prodotto. Non richiede secret né pubblica automaticamente sugli store. Nessuna libreria di automazione aggiuntiva.
+Carica tutto il contenuto dello ZIP sorgente, inclusa `.github/`, nella radice di un repository GitHub. Actions → **Validate and package**. Il workflow esegue prima lo smoke test Chrome for Testing (regole native e fixture locale HTTPS con redirect reali, header di autenticazione, query miste, CSS/iframe, esclusioni, blocco e popup), poi PHP 8.4 con moduli, JavaScript, parità DNR/JS/PHP e test HTTP, e pubblica i tre ZIP con SHA256 nell'artifact `feathertrim`. Lo smoke test è anche avviabile separatamente. La fixture usa un certificato effimero di test e un proxy simulato in loopback, non il tuo hosting; le deroghe TLS valgono solo nel processo browser di test, mai nel prodotto. Non richiede secret né pubblica automaticamente sugli store. Nessuna libreria di automazione aggiuntiva.
 
 ```bash
 bash scripts/test.sh             # test disponibili nell'ambiente locale
@@ -55,16 +61,14 @@ node tests/browser.test.mjs       # Node 22+, Chromium/Chrome for Testing, OpenS
 python3 scripts/package.py
 ```
 
-Il test reale del browser e i test GD/DOM/cURL completi non sono stati completati nell'ambiente di preparazione della 0.2.1; vedi [TEST-RESULTS.md](TEST-RESULTS.md). La release resta beta. GitHub Actions deve passare prima di considerare validata la pipeline. Non è stata pubblicata, firmata o distribuita sugli store.
+Il test reale del browser e i test GD/DOM/cURL completi non sono stati completati nell'ambiente di preparazione delle release 0.4.0 e 0.4.1; vedi [TEST-RESULTS.md](TEST-RESULTS.md). La release resta beta. GitHub Actions deve passare prima di considerare validata la pipeline. Non è stata pubblicata, firmata o distribuita sugli store.
 
 ## Sorgenti
 
-`extension/` codice WebExtensions comune; `server/` PHP; `scripts/` packaging/test; `tests/` test senza librerie; `.github/workflows/` CI; `LICENSE` MIT originale.
+`extension/` codice WebExtensions comune; `server/` PHP; `scripts/` packaging/test; `tests/` test senza librerie; `.github/workflows/` CI; `LICENSE` GPL-3.0-or-later, `LICENSE-MIT` avviso upstream e `NOTICE.md` attribuzione.
 
-### Copertura CDN e novità 0.2.1
+### Regressioni da mantenere
 
-La 0.2.1 ammette i flag pubblici `webp`, `avif`, `jpg`, `jpeg`, `png`, `gif` senza `=` anche con altri parametri consentiti; non ammette flag arbitrari né assegnazioni ai flag. Tre URL effettivi GEDI forniti dall’utente con `?webp` sono fixture di regressione, senza eccezioni per dominio. Aggiornare anche PHP (API 5). Il risparmio sulle foto reali va misurato: il formato WebP può essere già ottimizzato.
+I tre URL GEDI `?webp` e i due URL Wikimedia/Riccione con query `utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail` forniti dall'utente restano fixture della politica Estesa, senza ampliare arbitrariamente i parametri UTM su altri siti. L'ammissione dei percorsi CDN percent-encoded (%3A, %2F e altri escape selezionati) resta invariata. Il risparmio reale dipende da formato, cache, proxy e navigazione, non dalla sola ammissibilità.
 
-Percorsi CDN percent-encoded (spazio, due punti, slash e ottetti alti già ammessi) e query vuote in Estesa/Avanzata; URL sorgente preservato byte per byte. Il percorso `thimg/.../smart/https%3A//...` usato da CDN di quotidiani è ora ammissibile se rispetta le altre guardie. Aggiunti parametri pubblici tipizzati per CDN, senza whitelist speciale per La Stampa. Restano esclusi delimitatori ambigui, doppia codifica, percorsi sensibili riconoscibili e query arbitrarie. Non è possibile stabilire con certezza la natura pubblica di ogni URL: il proxy va usato su siti pubblici.
-
-Nel popup, **Diagnostica e statistiche HTML → Domini della scheda e motivi** mostra fino a 8 domini con eventi e ragioni osservate. Registro temporaneo in memoria, limitato a 16 schede e 32 domini per scheda; si perde al riavvio del worker, alla navigazione o al reset. Nessuna cronologia persistente, URL completo o query memorizzati in questo registro. Non è un censimento esaustivo. Per La Stampa, prova Comprimi / Estesa, Ctrl+F5, poi aggiorna la diagnosi. Controlla in Rete le immagini dirette, il proxy, i codici HTTP e le CSP. La compatibilità sul sito reale non è ancora misurata.
+Nel popup, **Diagnostics and HTML stats → Tab domains and reasons** mostra fino a 8 domini con eventi osservati. Registro temporaneo limitato a 16 schede e 32 domini per scheda; si perde al riavvio del worker, alla navigazione o al reset. Per il confronto: Comprimi, stesso profilo, stessi siti, cache disabilitata da DevTools durante ciascun test; confronta Estesa e CDN pubbliche, non il filtro CSS. Il collaudo sui siti reali e sul proprio hosting rimane aperto.

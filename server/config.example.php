@@ -4,6 +4,8 @@ declare(strict_types=1);
 $token = 'INSERISCI_TOKEN_CASUALE_DI_64_CARATTERI_ESADECIMALI';
 return [
     'token' => $token,
+    // Facoltativo: contatto pubblico per l'User-Agent, richiesto da alcuni servizi (Wikimedia).
+    'user_agent_contact' => '',
     // Percorso assoluto privato, NON dentro la document root. Default: temp di sistema.
     'cache_dir' => sys_get_temp_dir() . '/hero-next-' . hash('sha256', __DIR__ . $token),
     'ttl' => 7 * 86400,

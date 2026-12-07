@@ -40,7 +40,7 @@ jobs:
           for file in *.zip; do unzip -t "$file"; done
       - uses: actions/upload-artifact@v6
         with:
-          name: bandwidth-hero-next
+          name: feathertrim
           path: dist/*
           if-no-files-found: error
           compression-level: 0

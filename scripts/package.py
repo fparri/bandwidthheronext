@@ -18,8 +18,8 @@ for target in ('chromium','firefox'):
     if target=='firefox':
         m['background']={'scripts':['core.js','background.js']};m.pop('minimum_chrome_version',None)
         m['browser_specific_settings']={'gecko':{'id':'bandwidth-hero-next@local.example','strict_min_version':'140.0','data_collection_permissions':{'required':['websiteContent','browsingActivity']}}}
-    files['manifest.json']=(json.dumps(m,indent=2)+'\n').encode();files['LICENSE']=(ROOT/'LICENSE').read_bytes()
-    archive(f'bandwidth-hero-{target}.zip',files)
+    files['manifest.json']=(json.dumps(m,indent=2)+'\n').encode();files.update({n:(ROOT/n).read_bytes() for n in ('LICENSE','LICENSE-MIT','NOTICE.md')})
+    archive(f'feathertrim-{target}.zip',files)
 server={p.relative_to(ROOT/'server').as_posix():p.read_bytes() for p in (ROOT/'server').rglob('*') if p.is_file() and p.name!='config.php'}
-server['LICENSE']=(ROOT/'LICENSE').read_bytes();server['INSTALL.md']=(ROOT/'SERVER.md').read_bytes();archive('bandwidth-hero-php.zip',server)
+server.update({n:(ROOT/n).read_bytes() for n in ('LICENSE','LICENSE-MIT','NOTICE.md')});server['INSTALL.md']=(ROOT/'SERVER.md').read_bytes();archive('feathertrim-php.zip',server)
 paths=sorted(DIST.glob('*.zip'));(DIST/'SHA256SUMS.txt').write_text(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in paths))

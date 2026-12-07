@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
-final class HeroError extends RuntimeException { public function __construct(public readonly int $status, string $message) { parent::__construct($message); } }
-function fail(int $code, string $message): never { throw new HeroError($code,$message); }
+final class HeroError extends RuntimeException { public function __construct(public readonly int $status, string $message, public readonly string $reason='') { parent::__construct($message); } }
+function fail(int $code, string $message, string $reason=''): never { throw new HeroError($code,$message,$reason); }
 function publicIp(string $ip): bool {
     // Do not allow mapped IPv4, scoped IPv6, transition ranges, or non-global addresses.
     if (str_contains($ip,':') && (!preg_match('/^[23][0-9a-f]{0,3}:/i',$ip) || str_starts_with(strtolower($ip),'2002:') || str_starts_with(strtolower($ip),'2001:0:'))) return false;
@@ -9,48 +9,63 @@ function publicIp(string $ip): bool {
     return filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_GLOBAL_RANGE)!==false;
 }
 function validateUrl(string $url, ?string $imageScope=null): array {
-    if(strlen($url)>1800 || preg_match('/[\x00-\x20\x7f\\\\]/',$url) || preg_match('/%(?:00|0a|0d|5c)/i',$url)) fail(400,'URL non valida');
+    if(strlen($url)>1800 || preg_match('/[\x00-\x20\x7f\\\\]/',$url) || preg_match('/%(?:00|0a|0d|5c)/i',$url)) fail(400,'Invalid URL');
     $p=parse_url($url);
-    if(!$p || !in_array($p['scheme']??'', ['http','https'],true) || isset($p['user']) || isset($p['pass']) || ($imageScope===null && isset($p['query'])) || isset($p['fragment']) || isset($p['port'])) fail(400,'Sono ammesse solo URL pubbliche senza query, credenziali, frammenti o porte personalizzate');
+    if(!$p || !in_array($p['scheme']??'', ['http','https'],true) || isset($p['user']) || isset($p['pass']) || ($imageScope===null && isset($p['query'])) || isset($p['fragment']) || isset($p['port'])) fail(400,'Only public URLs without queries, credentials, fragments or custom ports are allowed');
     $h=strtolower($p['host']??'');
-    if(!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/D',$h) || preg_match('/\.(?:local|localhost|internal|lan|home|test|invalid|example|onion)$/D',$h)) fail(400,'Host non ammesso');
+    if(!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/D',$h) || preg_match('/\.(?:local|localhost|internal|lan|home|test|invalid|example|onion)$/D',$h)) fail(400,'Host not allowed');
     if($imageScope!==null)validateImageUrl($url,$p,$imageScope);
     return [$p,$h];
 }
 // Keep the same compact dictionary as core.js. CI checks the JS/DNR/PHP policy.
 function validateImageUrl(string $url,array $p,string $scope): void {
-    if(!in_array($scope,['standard','extended','advanced'],true))fail(400,'Copertura immagine non valida');
+    if(!in_array($scope,['standard','extended','public'],true))fail(400,'Invalid image coverage');
     $path=$p['path']??'';$host=strtolower($p['host']??'');
-    if(!preg_match('~^/[a-z0-9._%+!,;=:/()\x7e-]+$~iD',$path))fail(400,'Percorso immagine non ammesso');
+    if(!preg_match('~^/[a-z0-9._%+!,;=:/()\x7e-]+$~iD',$path))fail(400,'Image path not allowed');
     // Allow only unambiguous ASCII escapes (space, slash, colon) and high
     // octets. Decode once for security checks, never for the outgoing URL.
-    if(preg_match('/%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-9a-e]|[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)/i',$path))fail(400,'Codifica percorso non ammessa');
+    if(preg_match('/%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-9a-e]|[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)/i',$path))fail(400,'Path encoding not allowed');
     $decoded=rawurldecode($path);
-    if(preg_match('~(?:^|[/; ])(?:private|secure|auth|oauth|login|account|session|token|signed|download-token|favicon[^/]*|pixel[^/]*|cleardot[^/]*|collect|pagead|generate_204|log204|\.\.)(?:[/; ]|$)|\.(?:svgz?|ico)$|(?:token|signature|session|auth|password|credential|secret|jwt|sig|key)=~iD',$decoded)||preg_match('/(?:^|\.)(?:google-analytics\.com|doubleclick\.net)$/D',$host))fail(400,'Percorso riservato, tracking o formato escluso');
+    if(preg_match('~(?:^|[/; ])(?:private|secure|auth|oauth|login|account|session|token|signed|download-token|favicon[^/]*|pixel[^/]*|cleardot[^/]*|collect|pagead|generate_204|log204|\.\.)(?:[/; ]|$)|\.(?:svgz?|ico)$|(?:token|signature|session|auth|password|credential|secret|jwt|sig|key)=~iD',$decoded)||preg_match('/(?:^|\.)(?:google-analytics\.com|doubleclick\.net)$/D',$host))fail(400,'Restricted path, tracking or excluded format');
     // Only the outer URL is fetched. Do not follow an embedded URI as a
     // separate request. Reject obvious local/nonstandard embedded authorities.
-    if(preg_match('~https?://(?:[0-9][0-9.]*|[a-z0-9-]+)(?:[/; ]|$)|https?://[a-z0-9.-]+\.(?:localhost|local|internal|lan|home|test|invalid|example|onion)(?:[/; ]|$)|https?://[^/]*:~i',$decoded))fail(400,'Autorità incorporata non ammessa');
+    if(preg_match('~https?://(?:[0-9][0-9.]*|[a-z0-9-]+)(?:[/; ]|$)|https?://[a-z0-9.-]+\.(?:localhost|local|internal|lan|home|test|invalid|example|onion)(?:[/; ]|$)|https?://[^/]*:~i',$decoded))fail(400,'Embedded authority not allowed');
     if($scope==='standard'){
-        if($p['scheme']!=='https'||isset($p['query'])||!preg_match('/\.(?:jpe?g|png|webp|avif|gif)$/iD',$path))fail(400,'URL non ammesso in modalità Standard');
+        if($p['scheme']!=='https'||isset($p['query'])||!preg_match('/\.(?:jpe?g|png|webp|avif|gif)$/iD',$path))fail(400,'URL not allowed in Standard mode');
         return;
     }
+    if($scope==='public'&&$p['scheme']!=='https')fail(400,'HTTPS required for public CDN queries');
     if(!isset($p['query'])||$p['query']==='')return;
+    if($scope==='public'){
+        // Token owner explicitly selected public CDN hosts in the client.
+        // This is a structural policy, not proof of public accessibility.
+        $raw=$p['query'];
+        if(preg_match('~(?:^|&)[a-z0-9_-]*(?:token|auth|sign|session|secret|password|credential|jwt|cookie|bearer|key|nonce|ticket|email|account|policy|expires|expiry)[a-z0-9_-]*=~i',$raw)
+          ||preg_match('~(?:^|&)(?:sig|sid|uid|user|op|scope|side|gray|src|url|uri|redirect|redirect_uri|code|state|x-amz-[a-z0-9_-]*|x-goog-[a-z0-9_-]*|x-ms-[a-z0-9_-]*)=~i',$raw)
+          ||preg_match('~(?:^|&)[a-z0-9_-]+=eyj[a-z0-9_-]+\.[a-z0-9_-]+\.~i',$raw))fail(400,'Potentially sensitive query');
+        foreach(explode('&',preg_replace('/&$/D','',$raw)) as $pair){
+            if(!preg_match('!^(?:[a-z][a-z0-9_-]*=(?:[a-z0-9._~,+:-]|%2c|%3a|%20)*|webp|avif|jpg|jpeg|png|gif)$!iD',$pair))fail(400,'CDN query syntax not allowed');
+        }
+        return;
+    }
+    // Exact public MediaWiki provenance tuple, independent of the general dictionary.
+    if($p['scheme']==='https'&&in_array($host,['thumb.wikimedia.org','upload.wikimedia.org'],true)
+        &&preg_match('~^utm_source=(?:[a-z]{2,3}\.wikipedia\.org|commons\.wikimedia\.org)&utm_campaign=parser&utm_content=thumbnail$~iD',$p['query']))return;
     $keys=explode(' ','w h q v x y width height quality id dpr size resize version ver format fm fit auto crop image img imwidth imdensity imformat');
-    if($scope==='advanced')$keys=[...$keys,...explode(' ','bg background rect orient trim pad rotation rotate lossless progressive sharp sharpen blur scale zoom maxwidth maxheight f c a fl gravity g s t imageid fill fill-color fp-x fp-y fp-z facepad')];
     $words=explode(' ','jpg jpeg png webp avif gif auto format compress format,compress compress,format crop clip fill scale max min contain cover inside outside center entropy faces top bottom left right true false lossless progressive low medium high default original clamp fillmax facearea facearea,fill scale-down pad pjpg solid transparent enhance enhance,compress compress,enhance');
     $raw=preg_replace('/&$/D','',strtolower($p['query']));
     $formatFlags=['webp','avif','jpg','jpeg','png','gif'];
     foreach(explode('&',$raw) as $pair){
         if(in_array($pair,$formatFlags,true))continue;
-        if(!preg_match('/^([a-z][a-z0-9_-]*)=([a-z0-9.,-]+)$/D',$pair,$m)||!in_array($m[1],$keys,true)||(!preg_match('/^[0-9]{1,12}(?:[.,-][0-9]{1,12})*$/D',$m[2])&&!in_array($m[2],$words,true)))fail(400,'Parametri URL non consentiti');
+        if(!preg_match('/^([a-z][a-z0-9_-]*)=([a-z0-9.,-]+)$/D',$pair,$m)||!in_array($m[1],$keys,true)||(!preg_match('/^[0-9]{1,12}(?:[.,-][0-9]{1,12})*$/D',$m[2])&&!in_array($m[2],$words,true)))fail(400,'URL parameters not allowed');
     }
 }
 function imageParameters(string $query): array {
     // The source is an opaque raw tail. Never read q/side/gray from $_GET:
     // an origin URL may legitimately contain its own q or other parameters.
-    if(!preg_match('~^op=image&q=([0-9]{1,2})&side=([0-9]{1,4})&gray=([01])&(?:scope=(standard|extended|advanced)&)?src=(https?://[^#]+)$~D',$query,$m))fail(400,'Richiesta immagine non valida');
+    if(!preg_match('~^op=image&q=([0-9]{1,2})&side=([0-9]{1,4})&gray=([01])&(?:scope=(standard|extended|public)&)?src=(https?://[^#]+)$~D',$query,$m))fail(400,'Invalid image request');
     $q=(int)$m[1];$side=(int)$m[2];$gray=$m[3]==='1';$scope=$m[4]?:'standard';$url=$m[5];
-    if($q<10||$q>95||$side>4096)fail(400,'Parametro non valido');
+    if($q<10||$q>95||$side>4096)fail(400,'Invalid parameter');
     validateUrl($url,$scope);return [$url,$q,$side,$gray,$scope];
 }
 // AVIF still image: conservatively require an avif file-type brand and a
@@ -75,44 +90,47 @@ function stillAvif(string $data): bool {
 }
 function resolvedIp(string $host): string {
     $rows=@dns_get_record($host,DNS_A|DNS_AAAA);
-    $ips=[];foreach($rows?:[] as $r){$ip=$r['ip']??$r['ipv6']??null;if(!$ip)continue;if(!publicIp($ip))fail(403,'Destinazione non pubblica');$ips[]=$ip;}
-    if(!$ips)fail(502,'Risoluzione DNS non disponibile');
+    $ips=[];foreach($rows?:[] as $r){$ip=$r['ip']??$r['ipv6']??null;if(!$ip)continue;if(!publicIp($ip))fail(403,'Non-public destination');$ips[]=$ip;}
+    if(!$ips)fail(502,'DNS resolution unavailable');
     foreach($ips as $ip)if(!str_contains($ip,':'))return $ip;
     return $ips[0];
 }
 function redirectTarget(string $base,string $location): string {
-    if($location===''||preg_match('/[\x00-\x20\x7f\\\\]/',$location))fail(400,'Redirect non valido');
+    if($location===''||preg_match('/[\x00-\x20\x7f\\\\]/',$location))fail(400,'Invalid redirect');
     $p=parse_url($base);$origin=$p['scheme'].'://'.$p['host'];
     if(str_starts_with($location,'//'))$target=$p['scheme'].':'.$location;
     elseif(preg_match('/^[a-z][a-z0-9+.-]*:/i',$location))$target=$location;
     elseif(str_starts_with($location,'/'))$target=$origin.$location;
     elseif(str_starts_with($location,'?'))$target=$origin.($p['path']??'/').$location;
     else $target=$origin.rtrim(dirname($p['path']??'/'),'/').'/'.$location;
-    if($p['scheme']==='https'&&!str_starts_with($target,'https://'))fail(403,'Redirect non sicuro');
+    if($p['scheme']==='https'&&!str_starts_with($target,'https://'))fail(403,'Unsafe redirect');
     // Resolve literal dot segments without decoding percent escapes. Every hop
     // is independently checked by validateUrl() and resolvedIp().
-    $parts=parse_url($target);if(!$parts||!isset($parts['scheme'],$parts['host'])||isset($parts['user'])||isset($parts['pass'])||isset($parts['port'])||isset($parts['fragment']))fail(400,'Redirect non valido');
+    $parts=parse_url($target);if(!$parts||!isset($parts['scheme'],$parts['host'])||isset($parts['user'])||isset($parts['pass'])||isset($parts['port'])||isset($parts['fragment']))fail(400,'Invalid redirect');
     $segments=[];foreach(explode('/',$parts['path']??'/') as $segment){if($segment==='.')continue;if($segment==='..'){if(count($segments)>1)array_pop($segments);continue;}$segments[]=$segment;}
     return $parts['scheme'].'://'.$parts['host'].implode('/',$segments).(isset($parts['query'])?'?'.$parts['query']:'');
 }
-function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null): array {
-    if(!extension_loaded('curl'))fail(503,'cURL non disponibile');
+function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.4.1'): array {
+    if(!extension_loaded('curl'))fail(503,'cURL unavailable');
     for($hop=0;$hop<=2;$hop++) {
         [$p,$host]=validateUrl($url,$imageScope);$ip=resolvedIp($host);$port=$p['scheme']==='https'?443:80;
         $pin=str_contains($ip,':')?'['.$ip.']':$ip;$body='';$location=null;$type='';$limit=false;$headers=[];
         $ch=curl_init($url);
-        curl_setopt_array($ch,[CURLOPT_RESOLVE=>["$host:$port:$pin"],CURLOPT_PROXY=>'',CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTP|CURLPROTO_HTTPS,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_ENCODING=>'',CURLOPT_USERAGENT=>'BandwidthHeroNext/0.1',CURLOPT_HTTPHEADER=>['Accept: '.$accept],CURLOPT_HEADERFUNCTION=>function($ch,$line)use(&$location,&$type,&$headers){if(str_starts_with($line,'HTTP/')){$location=null;$type='';$headers=[];}$n=strpos($line,':');if($n!==false){$key=strtolower(trim(substr($line,0,$n)));$value=trim(substr($line,$n+1));$headers[$key]=isset($headers[$key])?$headers[$key].', '.$value:$value;if($key==='location')$location=$value;if($key==='content-type')$type=strtolower(trim(explode(';',$value)[0]));}return strlen($line);},CURLOPT_WRITEFUNCTION=>function($ch,$chunk)use(&$body,&$limit,$max){if(strlen($body)+strlen($chunk)>$max){$limit=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
+        curl_setopt_array($ch,[CURLOPT_RESOLVE=>["$host:$port:$pin"],CURLOPT_PROXY=>'',CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTP|CURLPROTO_HTTPS,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_ENCODING=>'',CURLOPT_USERAGENT=>$userAgent,CURLOPT_HTTPHEADER=>['Accept: '.$accept],CURLOPT_HEADERFUNCTION=>function($ch,$line)use(&$location,&$type,&$headers){if(str_starts_with($line,'HTTP/')){$location=null;$type='';$headers=[];}$n=strpos($line,':');if($n!==false){$key=strtolower(trim(substr($line,0,$n)));$value=trim(substr($line,$n+1));$headers[$key]=isset($headers[$key])?$headers[$key].', '.$value:$value;if($key==='location')$location=$value;if($key==='content-type')$type=strtolower(trim(explode(';',$value)[0]));}return strlen($line);},CURLOPT_WRITEFUNCTION=>function($ch,$chunk)use(&$body,&$limit,$max){if(strlen($body)+strlen($chunk)>$max){$limit=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
         $ok=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
-        if($limit)fail(413,'Risorsa troppo grande');if($ok===false)fail(502,'Origine non raggiungibile');
+        if($limit)fail(413,'Resource too large');if($ok===false)fail(502,'Origin unreachable','upstream-network');
         if(in_array($status,[301,302,303,307,308],true)&&$location&&$hop<2){
-            $url=redirectTarget($url,$location);continue;
+            $next=redirectTarget($url,$location);
+            // Broader query consent does not extend to an unrelated redirect host.
+            if($imageScope==='public'&&strtolower((string)parse_url($next,PHP_URL_HOST))!==$host)$imageScope='extended';
+            $url=$next;continue;
         }
-        if($status!==200)fail(502,'Origine non disponibile');
+        if($status!==200)fail(502,'Origin HTTP '.$status,'upstream-http-'.$status);
         $vary=array_filter(array_map('trim',explode(',',strtolower($headers['vary']??''))));
         $cacheable=!isset($headers['set-cookie'])&&!preg_match('/(?:private|no-store|no-cache)/i',$headers['cache-control']??'')&&!array_diff($vary,['accept','accept-encoding','user-agent']);
         return ['body'=>$body,'type'=>$type,'url'=>$url,'cacheable'=>$cacheable];
     }
-    fail(502,'Troppi redirect');
+    fail(502,'Too many redirects');
 }
 // A GIF is static only if its block stream is well formed and contains exactly one image descriptor.
 function stillGif(string $data): bool {
@@ -132,15 +150,15 @@ function stillGif(string $data): bool {
 function unchangedImage(string $data,string $mime,string $reason): array {return ['data'=>$data,'mime'=>$mime,'reason'=>$reason];}
 function imageResult(string $data,int $q,int $side,bool $gray,int $maxPixels): array {
     $info=@getimagesizefromstring($data);$mime=$info['mime']??'';
-    if(!in_array($mime,['image/jpeg','image/png','image/webp','image/avif','image/gif'],true))fail(415,'Formato non ammesso');
-    [$w,$h]=$info;if($w<1||$h<1)fail(415,'Dimensioni immagine non valide');
+    if(!in_array($mime,['image/jpeg','image/png','image/webp','image/avif','image/gif'],true))fail(415,'Format not allowed');
+    [$w,$h]=$info;if($w<1||$h<1)fail(415,'Invalid image dimensions');
     if($w*$h>$maxPixels)return unchangedImage($data,$mime,'pixel-limit');
     $original=unchangedImage($data,$mime,'unchanged');
     if(($mime==='image/gif'&&!stillGif($data))||($mime==='image/png'&&str_contains($data,'acTL'))||($mime==='image/webp'&&(str_contains($data,'ANIM')||str_contains($data,'ANMF'))))return unchangedImage($data,$mime,'animation');
     // Only decode conservative AVIF still containers; preserve JPEG orientation if EXIF is unavailable.
     if($mime==='image/avif'&&(!function_exists('imagecreatefromavif')||!stillAvif($data)))return unchangedImage($data,$mime,'unsupported-or-animation');
     if($mime==='image/jpeg'&&!function_exists('exif_read_data')&&str_contains($data,"Exif\0\0"))return unchangedImage($data,$mime,'exif');
-    if(!function_exists('imagewebp'))fail(503,'GD WebP non disponibile');
+    if(!function_exists('imagewebp'))fail(503,'GD WebP unavailable');
     if($w*$h>max(0,memoryBudget()-strlen($data)*3)/12) return unchangedImage($data,$mime,'memory');
     $im=@imagecreatefromstring($data);if(!$im)return unchangedImage($data,$mime,'decode');
     if($mime==='image/jpeg'&&function_exists('exif_read_data')&&str_contains($data,"Exif\0\0")){
@@ -157,7 +175,7 @@ function imageResult(string $data,int $q,int $side,bool $gray,int $maxPixels): a
 }
 function memoryBudget(): int {$s=trim(ini_get('memory_limit')?:'128M');if($s==='-1')return 128*1024*1024;$n=(int)$s;$mul=match(strtolower(substr($s,-1))){'g'=>1073741824,'m'=>1048576,'k'=>1024,default=>1};return max(0,min(128*1024*1024,$n*$mul)-memory_get_usage(true)-8*1024*1024);}
 function htmlResult(string $html): array {
-    if(!class_exists('DOM\\HTMLDocument'))fail(503,'DOM PHP 8.4 non disponibile');
+    if(!class_exists('DOM\\HTMLDocument'))fail(503,'PHP 8.4 DOM unavailable');
     $doc=\DOM\HTMLDocument::createFromString($html,LIBXML_NOERROR);
     $title=trim($doc->querySelector('title')?->textContent??'');
     foreach($doc->querySelectorAll('script,style,noscript,svg,iframe,nav,footer,header,aside,form,template,button,video,audio') as $n)$n->remove();

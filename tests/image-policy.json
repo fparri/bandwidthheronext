@@ -2,666 +2,640 @@
   [
     "https://cdn.example.com/foto.jpg",
     true,
-    true,
     true
   ],
   [
     "https://cdn.example.com/foto%20bella.PNG",
-    true,
     true,
     true
   ],
   [
     "https://cdn.example.com/p/asset123",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?width=800&q=65&format=webp",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo?auto=format,compress&dpr=1.5&fit=cover",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/image?id=123456",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/image?v=42&crop=center",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/a?width=800&token=secret",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/a?width=800&signature=abc",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/a?format=secret",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/a?width=800%26token%3Dsecret",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/a?width=800&op=purge",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/a?width=800&gray=1",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/a?width=800&side=1",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/private/photo.jpg",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/a/session/photo.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/a/token=abcd/photo.jpg",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/a%2Fprivate/photo.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/a.svg?width=800",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/a.gif",
-    true,
     true,
     true
   ],
   [
     "https://cdn.example.com/a.avif",
     true,
-    true,
     true
   ],
   [
     "https://cdn.example.com/a.png#fragment",
-    false,
     false,
     false
   ],
   [
     "https://name:pass@cdn.example.com/a.png",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com:8443/a.png",
-    false,
     false,
     false
   ],
   [
     "http://cdn.example.com/a.png",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/a&b.png",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/a?width=800&",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/a?width=800&&",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/a?width=800q=80",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/a?",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo?width=800&format=webp&fit=scale",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo?id=123&v=44&width=800&format=jpeg&fit=cover&auto=format,compress&dpr=1.5",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo?width=800&height=600&resize=800,600&format=png&quality=80&crop=faces&v=123",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo?width=800&rect=0,0,800,600&format=webp&fit=inside",
     false,
-    false,
-    true
+    false
   ],
   [
     "https://cdn.example.com/photo?width=800&format=webp&orientation=1",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo?widt=800",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo?widthx=800",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo?width=800&format=webpx",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo?width=800&format=we",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo?width=1234567890123",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo?width=800.2.3",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo?width=800..2",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo?width=800.",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo?width=.800",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo?width=800q",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo?format=webp&width=800&token=123",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo?format=webp&width=800&sid=123",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo?format=webp&width=800&access_token=123",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo?format=webp&width=800&x-amz-signature=123",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/%70rivate/a.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo%C3%A8.jpg",
     true,
-    true,
     true
   ],
   [
     "https://cdn.example.com/pagead/a.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/pixel.gif",
     false,
-    false,
     false
   ],
   [
     "https://doubleclick.net/photo.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/a?WIDTH=800&FORMAT=WEBP&FIT=SCALE",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/a?width=800&width=900&format=webp",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/a?width=800&fit=cover&format=webp&auto=format,compress",
     false,
-    true,
     true
   ],
   [
     "https://www.gelestatic.it/thimg/fXrh3r0G_64nPL13_OtA1r2YLWs=/290x163/smart/https%3A//www.gedistatic.it/content/gnn/img/lastampa/photo.jpg",
-    true,
     true,
     true
   ],
   [
     "https://www.gelestatic.it/thimg/fXrh3r0G_64nPL13_OtA1r2YLWs=/290x163/smart/https%3A//www.gedistatic.it/content/gnn/img/lastampa/photo.jpg?",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/300x200/smart/https%3A%2F%2Fwww.gedistatic.it%2Fphoto.jpg",
-    true,
     true,
     true
   ],
   [
     "https://cdn.example.com/filters:quality(70)/https://images.example.com/photo.jpg",
     true,
-    true,
     true
   ],
   [
     "https://res.cloudinary.com/demo/image/upload/c_fill,w_300,h_200/f_auto,q_auto/sample.jpg",
-    true,
     true,
     true
   ],
   [
     "https://cdn.example.com/a%2Fprivate/photo.jpg",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/a%2Fsession%2Fphoto.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/a%2f..%2fphoto.jpg",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/a%3A%2F%2Fphoto.jpg",
-    true,
     true,
     true
   ],
   [
     "https://cdn.example.com/https%3A%2F%2F127.0.0.1%2Fphoto.jpg",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/https%3A//host.local/photo.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/https%3A//user:password@public.com/photo.jpg",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/https%3A//public.com%3A8443/photo.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/https%3A//public.com/photo.jpg%3Ftoken%3Dabc",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo%ZZ.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo%2.jpg",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo%252F.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo%40mail.jpg",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo%0a.jpg",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/p%72ivate/photo.jpg",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?token=123",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?&",
     false,
-    false,
     false
   ],
   [
     "https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/07/123114719-466896e8-ce04-4961-a4d8-bd5fb877f7c3.jpg?webp",
     false,
-    true,
     true
   ],
   [
     "https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/07/070945397-5f35785c-b4a1-4d2d-9302-80649716ca83.jpg?webp",
     false,
-    true,
     true
   ],
   [
     "https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/06/173107554-5bd07ab7-1f7c-43cc-ab37-2e83fc492c2e.jpg?webp",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?webp",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?avif",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?jpg",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?jpeg",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?png",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?gif",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?WEBP",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?w=800&webp",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&w=800",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&v=123&format=webp",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&avif",
     false,
-    true,
     true
   ],
   [
     "https://cdn.example.com/photo.jpg?webp=1",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp=webp",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp=",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?token",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&token",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&token=secret",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&signature=123",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&auth=1",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&op=purge",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&scope=advanced",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&foo=1",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webpx",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp%26token=123",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&&w=800",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?width",
-    false,
     false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&w",
     false,
-    false,
     false
   ],
   [
     "https://cdn.example.com/photo.jpg?webp&w=800&secret",
     false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    true
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Madonna_del_mare_Riccione.jpg/250px-Madonna_del_mare_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    true
+  ],
+  [
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=commons.wikimedia.org&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    true
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail&token=secret",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail&signature=123",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail&width=800",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=private.internal&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=alice.example.net&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=secret&utm_content=thumbnail",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=secret",
+    false,
+    false
+  ],
+  [
+    "https://evil.example.com/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org.evil.com/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/private/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/a%2fprivate/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.svg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    false
+  ],
+  [
+    "http://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    false,
+    false
+  ],
+  [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_source=it.wikipedia.org&utm_content=thumbnail",
     false,
     false
   ]

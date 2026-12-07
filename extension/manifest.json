@@ -1,15 +1,23 @@
 {
   "manifest_version": 3,
-  "name": "Bandwidth Hero Next",
-  "version": "0.2.1",
-  "description": "Risparmio dati con compressore PHP personale, blocco risorse e lettura leggera.",
+  "name": "FeatherTrim",
+  "version": "0.4.1",
+  "description": "Browse lighter with self-hosted image compression, resource blocking and HTML Lite.",
   "minimum_chrome_version": "120",
   "icons": {
-    "128": "icons/icon.png"
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_icon": "icons/icon.png"
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "options_ui": {
     "page": "options.html",

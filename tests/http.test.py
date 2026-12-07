@@ -19,8 +19,9 @@ with tempfile.TemporaryDirectory() as temp:
             try: status,data=request('op=check');break
             except OSError:time.sleep(.1)
         else: raise RuntimeError('PHP did not start')
-        assert status==200 and data['cache'] and data['apiVersion']==5 and 'webp' in data, (status,data)
+        assert status==200 and data['cache'] and data['apiVersion']==8 and 'webp' in data, (status,data)
         assert request('op=check',False)[0]==401
+        assert request('op=image&q=65&side=1920&gray=0&scope=advanced&src=https://cdn.example.com/a.jpg')[0]==400
         assert request('op=purge')[0]==405
         assert request('op=purge',method='POST')==(200,{'removed':0})
         # Reject dangerous targets before any outgoing network call.
@@ -48,7 +49,9 @@ with tempfile.TemporaryDirectory() as temp:
         for tail in ['?webp&token=secret','?webp=1','?webp&scope=advanced','?token=secret','?width=800&op=purge','?width=800&gray=1','?width=800&signature=abc','?width=800&side=0']:
             assert request('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/a'+tail)[0]==400
         # Real public GEDI URL tails and percent-encoded paths remain byte-for-byte intact.
-        for source in ['https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/07/123114719-466896e8-ce04-4961-a4d8-bd5fb877f7c3.jpg?webp',
+        for source in ['https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail',
+                       'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Madonna_del_mare_Riccione.jpg/250px-Madonna_del_mare_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail',
+                       'https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/07/123114719-466896e8-ce04-4961-a4d8-bd5fb877f7c3.jpg?webp',
                        'https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/07/070945397-5f35785c-b4a1-4d2d-9302-80649716ca83.jpg?webp',
                        'https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/06/173107554-5bd07ab7-1f7c-43cc-ab37-2e83fc492c2e.jpg?webp',
                        'https://cdn.example.com/300x200/smart/https%3A//images.example.com/photo.jpg?',
@@ -59,6 +62,20 @@ with tempfile.TemporaryDirectory() as temp:
                 assert r.status==200 and r.headers['X-Hero-Cache']=='HIT' and r.read()==payload
         for path in ['a%2fprivate/photo.jpg','https%3A//127.0.0.1/photo.jpg','photo%252F.jpg','photo%3Ftoken%3Dsecret.jpg']:
             assert request('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/'+path)[0]==400
+        # Explicit public CDN scope: raw opaque query, no source-parameter reinterpretation.
+        public='https://cdn.example.com/image?crop=16%3A9&custom=opaque-value&q=tbn:ANd9GcT_example'
+        key=hashlib.sha256(('v3|65|1920|0|'+public).encode()).hexdigest()
+        (temp/'cache'/f'{key}.bin').write_bytes(json.dumps({'mime':'image/png','original':len(payload)*2}).encode()+b'\n'+payload)
+        public_prefix='op=image&q=65&side=1920&gray=0&scope=public&src='
+        with urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+public_prefix+public,headers={'X-Hero-Token':token}),timeout=3) as r:
+            assert r.status==200 and r.headers['X-Hero-Cache']=='HIT' and r.read()==payload
+        for tail in ['?custom=opaque&token=secret','?x-amz-credential=abc','?foo=%26token%3Dabc','?foo=eyJabc.def.ghi','?op=purge','?scope=public']:
+            rejected=urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+public_prefix+'https://cdn.example.com/image'+tail,headers={'X-Hero-Token':token})
+            try:
+                urllib.request.urlopen(rejected,timeout=3)
+                raise AssertionError('Sensitive public query accepted')
+            except urllib.error.HTTPError as e:
+                assert e.code==400 and e.headers['X-Hero-Error']=='http-400'
         # Even with the upstream limit exhausted, cached images remain available.
         while int(time.time())%60>=57: time.sleep(.15)
         (temp/'cache'/'.rate').write_text(json.dumps({'window':int(time.time())//60,'count':180}))

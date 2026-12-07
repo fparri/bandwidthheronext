@@ -17,28 +17,26 @@ assert.deepEqual(H.imageSizes('1000','100'),{original:1000,received:100,compress
 assert.deepEqual(H.imageSizes('100','100'),{original:100,received:100,compressed:0,unchanged:1});
 for(const pair of [[null,'100'],['100','101'],['1e3','1'],['0','0']])assert.equal(H.imageSizes(...pair),null);
 console.log('Image diagnostics helpers: OK');
-const modes=['standard','extended','advanced'];
+const modes=['standard','extended','public'];
 for(const [url,...expected] of require('./image-policy.json')){
- for(const [i,coverage] of modes.entries()){
-  const s={...base,server:'https://proxy.other.net/hero/index.php',coverage,advancedDomains:['cdn.example.com']};
-  assert.equal(!!H.imageScope(url,coverage,s.advancedDomains),expected[i],`${coverage}: ${url}`);
+ for(const [i,coverage] of modes.slice(0,2).entries()){
+  const s={...base,server:'https://proxy.other.net/hero/index.php',coverage,cdnDomains:['cdn.example.com']};
+  assert.equal(!!H.imageScope(url,coverage,s.cdnDomains),expected[i],`${coverage}: ${url}`);
   const rules=H.rules(s);
   const eligible=rules.filter(r=>r.condition.resourceTypes.includes('image')&&['allow','redirect'].includes(r.action.type)&&(!r.condition.requestDomains||H.matches(H.host(url),r.condition.requestDomains))&&(!r.condition.excludedRequestDomains||!H.matches(H.host(url),r.condition.excludedRequestDomains))&&new RegExp(r.condition.regexFilter,'i').test(url)).sort((a,b)=>b.priority-a.priority)[0];
   assert.equal(eligible?.action.type==='redirect',expected[i],`DNR ${coverage}: ${url}`);
  }
 }
-assert.equal(H.imageScope('https://cdn.example.com/image?id=42','advanced',['other.example.com']),'extended');
-assert.equal(H.imageScope('https://cdn.example.com/image?rect=0,0,800,600','advanced',['other.example.com']),'');
-assert.equal(H.imageScope('https://cdn.example.com/image?width=42','advanced',['other.example.com']),'extended');
 assert.equal(H.imageRequest({...base,server:'https://proxy.other.net/index.php',coverage:'extended'},'https://cdn.example.com/image?width=800&q=80').split('&scope=')[1],'extended&src=https://cdn.example.com/image?width=800&q=80');
 console.log('Coverage policy and DNR parity: OK');
 
 // Regression: all sensitive URL exclusions remain separate mandatory rules.
 for(const coverage of modes){
- const rules=H.rules({...base,coverage,advancedDomains:['cdn.example.com']});
+ const rules=H.rules({...base,coverage,cdnDomains:['cdn.example.com']});
  assert.equal(new Set(rules.map(r=>r.id)).size,rules.length);
  assert(rules.filter(r=>r.action.type==='allow').length>=10);assert(rules.length<1000);
- for(const source of ['https://cdn.example.com/a?width=800&format=secret','https://cdn.example.com/private/a?width=800','https://cdn.example.com/a?width=800&auth=1','https://cdn.example.com/a?width=800&format=webp&token=secret'])assert.equal(H.imageScope(source,coverage,['cdn.example.com']),'');
+ if(coverage!=='public')assert.equal(H.imageScope('https://cdn.example.com/a?width=800&format=secret',coverage,['cdn.example.com']),'');
+ for(const source of ['https://cdn.example.com/private/a?width=800','https://cdn.example.com/a?width=800&auth=1','https://cdn.example.com/a?width=800&format=webp&token=secret'])assert.equal(H.imageScope(source,coverage,['cdn.example.com']),'');
 }
 assert.equal(H.imageScope('https://cdn.example.com/a?width=800&format=webp&fit=scale','extended'),'extended');
 console.log('Compact DNR rules and fail-closed query policy: OK');

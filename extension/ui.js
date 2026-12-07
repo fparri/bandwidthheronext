@@ -5,7 +5,7 @@ const UI = (() => {
   const $ = id => document.getElementById(id);
   async function call(type, extra = {}) {
     const response = await api.runtime.sendMessage({type, ...extra});
-    if (!response?.ok) throw Error(response?.error || 'Risposta assente');
+    if (!response?.ok) throw Error(response?.error || 'No response');
     return response;
   }
   function status(message = '', error = false, id = 'status') {

@@ -16,7 +16,7 @@ class Page(HTMLParser):
             assert a.get('src') and '://' not in a['src'], 'Only local external scripts'
             self.scripts.append(a['src'])
         assert not any(k.startswith('on') for k in a),'No inline event handlers'
-for name,needed in [('popup',{'mode','profile','coverage','grayDisplay','enabled','media','fonts','preserve','click','excluded'}),('options',{'coverage','advancedDomains','grayDisplay','server','token','quality','maxSide','only','excluded'})]:
+for name,needed in [('popup',{'mode','profile','coverage','grayDisplay','enabled','media','fonts','preserve','click','excluded'}),('options',{'coverage','cdnDomains','grayDisplay','server','token','quality','maxSide','only','excluded'})]:
     page=Page();page.feed((root/f'{name}.html').read_text())
     refs=set(re.findall(r"\$\('([^']+)'\)",(root/f'{name}.js').read_text()))|needed|{'status'}
     assert refs<=page.ids,(name,refs-page.ids)
@@ -31,3 +31,22 @@ for selector in ('html.popup-page','body.popup'):
     assert 'width:376px' in rule and 'min-width:376px' in rule and 'max-width:none' in rule
     assert 'vw' not in rule
 print('Popup intrinsic sizing contract: OK')
+
+for name in ['popup','options']:
+    page=(root/f'{name}.html').read_text()
+    coverage=re.search(r'<select id="coverage">(.*?)</select>',page,re.S).group(1)
+    assert re.findall(r'<option value="([^"]+)"',coverage)==['standard','extended','public']
+print('Only three current coverage choices: OK')
+
+import json
+m=json.loads((root/'manifest.json').read_text())
+assert m['name']=='FeatherTrim' and m['version']=='0.4.1'
+for name in ['popup','options','reader']:
+    page=(root/f'{name}.html').read_text()
+    assert 'lang="en"' in page and 'Bandwidth Hero' not in page
+for size,path in m['icons'].items():
+    data=(root/path).read_bytes()
+    assert data[:8]==b'\x89PNG\r\n\x1a\n' and int.from_bytes(data[16:20],'big')==int(size) and int.from_bytes(data[20:24],'big')==int(size)
+assert 'GNU GENERAL PUBLIC LICENSE' in (root.parent/'LICENSE').read_text()
+assert 'Copyright (c) 2016 Anatoliy Yastreb' in (root.parent/'LICENSE-MIT').read_text()
+print('FeatherTrim branding, English language tags, icons and licensing: OK')

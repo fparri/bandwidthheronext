@@ -4,25 +4,25 @@ final class HeroCache {
     private string $dir;
     public function __construct(private readonly array $cfg){
         $this->dir=rtrim($cfg['cache_dir'],'/\\');
-        if($this->dir===''||!str_starts_with($this->dir,DIRECTORY_SEPARATOR))fail(503,'Cache: percorso assoluto richiesto');
+        if($this->dir===''||!str_starts_with($this->dir,DIRECTORY_SEPARATOR))fail(503,'Cache: absolute path required');
         $root=realpath($_SERVER['DOCUMENT_ROOT']??'')?:null;
-        if(!is_dir($this->dir)&&!@mkdir($this->dir,0700,true)&&!is_dir($this->dir))fail(503,'Cache non scrivibile');
+        if(!is_dir($this->dir)&&!@mkdir($this->dir,0700,true)&&!is_dir($this->dir))fail(503,'Cache not writable');
         $real=realpath($this->dir);
-        if(!$real||is_link($this->dir)||($root&&($real===$root||str_starts_with($real,$root.DIRECTORY_SEPARATOR)))||!is_writable($real))fail(503,'Cache: usa una directory privata e scrivibile');
-        if(function_exists('posix_geteuid')&&fileowner($real)!==posix_geteuid())fail(503,'Proprietario cache non valido');
-        if((fileperms($real)&0077)!==0&&!@chmod($real,0700))fail(503,'Permessi cache non sicuri');
+        if(!$real||is_link($this->dir)||($root&&($real===$root||str_starts_with($real,$root.DIRECTORY_SEPARATOR)))||!is_writable($real))fail(503,'Cache: use a private writable directory');
+        if(function_exists('posix_geteuid')&&fileowner($real)!==posix_geteuid())fail(503,'Invalid cache owner');
+        if((fileperms($real)&0077)!==0&&!@chmod($real,0700))fail(503,'Unsafe cache permissions');
         $this->dir=$real;
     }
     private function locked(callable $fn): mixed {
-        $f=@fopen($this->dir.'/.lock','c+');if(!$f||!flock($f,LOCK_EX))fail(503,'Cache occupata');
+        $f=@fopen($this->dir.'/.lock','c+');if(!$f||!flock($f,LOCK_EX))fail(503,'Cache busy');
         try{return $fn();}finally{flock($f,LOCK_UN);fclose($f);}
     }
     private function path(string $key): string {return $this->dir.'/'.hash('sha256',$key).'.bin';}
     private function files(): array {return glob($this->dir.'/*.bin')?:[];}
     public function rate(): void {$this->locked(function(){
         $p=$this->dir.'/.rate';$window=intdiv(time(),60);$r=json_decode((string)@file_get_contents($p),true);$count=($r['window']??-1)===$window?(int)($r['count']??0):0;
-        if($count >= $this->cfg['requests_per_minute'])fail(429,'Limite richieste raggiunto');
-        if(@file_put_contents($p,json_encode(['window'=>$window,'count'=>$count+1]))===false)fail(503,'Limite richieste non disponibile');
+        if($count >= $this->cfg['requests_per_minute'])fail(429,'Rate limit reached');
+        if(@file_put_contents($p,json_encode(['window'=>$window,'count'=>$count+1]))===false)fail(503,'Rate limiter unavailable');
     });}
     private function cleanup(bool $force=false, ?string $keep=null): void {
         $mark=$this->dir.'/.gc';clearstatcache(true,$mark);

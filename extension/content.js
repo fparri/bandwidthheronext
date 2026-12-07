@@ -2,9 +2,9 @@
 (() => {
  const api=globalThis.browser||chrome;
  let cfg=null;const retried=new WeakMap();const restored=new WeakSet();
- const send=async m=>{const r=await api.runtime.sendMessage(m);if(!r?.ok)throw Error(r?.error||'Estensione non disponibile');return r;};
+ const send=async m=>{const r=await api.runtime.sendMessage(m);if(!r?.ok)throw Error(r?.error||'Extension unavailable');return r;};
  const source=img=>img.currentSrc||img.src;
- const eligible=img=>candidate(img)&&!!Hero.imageScope(source(img),cfg.coverage,cfg.advancedDomains);
+ const eligible=img=>candidate(img)&&!!Hero.imageScope(source(img),cfg.coverage,cfg.cdnDomains);
  function gray(){document.documentElement?.toggleAttribute('data-bandwidth-hero-gray',!!(cfg?.active&&cfg.mode==='gray'&&cfg.grayDisplay));}
  function candidate(img){try{const u=new URL(source(img));return /^https?:$/.test(u.protocol)&&u.hostname!==cfg?.proxyHost&&!cfg?.excluded?.some(d=>u.hostname===d||u.hostname.endsWith('.'+d));}catch{return false;}}
  async function restore(img,fallback=false){const url=source(img);if(!url||retried.get(img)===url||!candidate(img))return;retried.set(img,url);try{await send({type:'allow',url,fallback});if(source(img)!==url)return;restored.add(img);img.removeAttribute('data-hero-placeholder');img.removeAttribute('srcset');if(img.parentElement?.tagName==='PICTURE')for(const s of img.parentElement.querySelectorAll('source'))s.removeAttribute('srcset');img.removeAttribute('src');img.src=url;}catch{/* Fail closed; do not loop. */}}

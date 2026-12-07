@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.4.1 — FeatherTrim / Naming (beta)
+- Renamed WebFeather to FeatherTrim at the user’s request following preliminary name screening; formal trademark clearance remains open.
+- English UI, feather icon, green palette, GPL-3.0-or-later and upstream MIT attribution retained.
+- Manifest, display strings, User-Agent, exported settings filename and CI artifacts updated; API 8, cache v3, permissions, Gecko ID and storage unchanged. No compression changes.
+
+## 0.4.0 — WebFeather / Browse lighter (beta)
+- New name and original feather icon, English UI and backend messages, refreshed green theme.
+- GPL-3.0-or-later distribution, upstream MIT notice and attribution preserved in all archives.
+- API 8, cache v3, Gecko ID, storage, permissions and interception policy unchanged.
+- CI artifact and archive filenames updated; no runtime dependencies.
+
+## 0.3.1 — Coverage Streamlining (beta)
+- Rimossa Avanzata da popup, impostazioni, DNR e backend; API 8 rifiuta lo scope eliminato.
+- Migrazione a Estesa senza estensione implicita del consenso; `advancedDomains` migrato a `cdnDomains`. Configurazioni CDN pubbliche già autorizzate preservate.
+- Regole delle tre modalità attuali invariate; regressioni, test migrazione e Master Prompt aggiornati. Cache v3 e identità invariate.
+
+## 0.3.0 — Public CDN Opt-in (beta)
+- Modalità CDN pubbliche esplicita: query strutturate e valori opachi su host autorizzati, guardie sensibili e delimitatori non ambigui, URL invariato. Nessuna modifica automatica del consenso. Estesa e precedente Avanzata conservate; quest’ultima nascosta se non in uso, trie legacy generato solo se necessario.
+- 123 regole nella nuova modalità con un host autorizzato rispetto alle 167 della vecchia Avanzata (118 Estesa).
+- API 7, scope `public`, passaggio a Estesa sui redirect a host differente, header `X-Hero-Error`, diagnosi origine HTTP distinta dal problema di rete/ORB. User-Agent aggiornato e contatto pubblico facoltativo. Cache v3 invariata.
+- 88 nuovi casi di parità e regressione, test HTTP e fixture CDP per opt-in, esclusioni e fallback su JSON HTTP 502; collaudo nativo e GD/cURL/DOM reale ancora aperti. Master consolidato.
+
+## 0.2.2 — Public Media Provenance (beta)
+- Due URL Wikipedia/Riccione forniti dall’utente: query UTM di provenienza pubblica ammessa su thumb/upload.wikimedia.org in Estesa/Avanzata; policy esatta parser/thumbnail, nessuna query arbitraria.
+- Due regole RE2 compatte, controlli di sicurezza con priorità superiore, URL preservato; API 6, cache v3, identità e UI conservate.
+- Regressioni JS/DNR/PHP, cache HTTP e fixture Chromium; risparmio reale non ancora verificato.
+
 ## 0.2.1 — Public Format Flags (beta)
 - Corregge il rifiuto di `?webp`, riprodotto su tre URL editoriali GEDI forniti dall’utente. Politica generale: sei flag di formato senza valore, anche con parametri già ammessi, nessuna deroga per dominio.
 - API 5 per distinguere il nuovo contratto di ammissibilità; cache v3, impostazioni, identità e UI invariati salvo versione/diagnostica API.

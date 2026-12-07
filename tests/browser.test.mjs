@@ -12,20 +12,31 @@ let requests=0;const fixture=createServer((req,res)=>{if(req.url==='/img.png'){r
 const originHost='origin.hero.example.com',proxyHost='proxy.hero.example.net';
 const token='a'.repeat(64),png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64');
 const origins=[],proxies=[];
+const wikiHost='thumb.wikimedia.org';
+const wikiAllowed=["https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail", "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Madonna_del_mare_Riccione.jpg/250px-Madonna_del_mare_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail"];
+const wikiDenied=[wikiAllowed[0]+'&token=secret',wikiAllowed[0].replace('it.wikipedia.org','private.internal')];
 const allowed=['/photo.jpg?width=800&format=webp&fit=scale&v=1','/render?id=123&dpr=1.5&auto=format,compress','/still.gif','/background?width=800&fit=cover&format=jpeg','/frame-photo?id=42&v=7','/thimg/demo=/290x163/smart/https%3A//images.example.com/photo.jpg?','/thumb/https%3A%2F%2Fimages.example.com%2Fphoto.jpg','/akamai.jpg?imwidth=300&imdensity=2','/imgix?fit=fillmax&fm=webp&w=300','/photo-gedi.jpg?webp','/photo-flag.jpg?width=800&webp'];
 const denied=['/private-photo.jpg?token=secret','/unrecognized?format=secret','/advanced?rect=0,0,800,600','/a%2Fprivate/photo.jpg','/thumb/https%3A//127.0.0.1/photo.jpg','/photo%252F.jpg','/signed.jpg?webp&token=secret','/not-flag.jpg?webp=1'];
+const publicAllowed=['/render?crop=16%3A9&custom=opaque-value','/thumbnail?q=tbn:ANd9GcT_example','/render?utm_source=public.news&width=800'];
+const publicFailure='/failed-photo?custom=opaque';
+const publicDenied=['/render?width=800&access_token=secret','/render?x-amz-credential=secret','/render?format=webp&src=private','/render?foo=%26token%3Dsecret'];
 const key=join(profile,'fixture.key'),cert=join(profile,'fixture.crt');
-execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj',`/CN=${proxyHost}`,'-addext',`subjectAltName=DNS:${originHost},DNS:${proxyHost}`,'-keyout',key,'-out',cert],{stdio:'ignore'});
+execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj',`/CN=${proxyHost}`,'-addext',`subjectAltName=DNS:${originHost},DNS:${proxyHost},DNS:${wikiHost}`,'-keyout',key,'-out',cert],{stdio:'ignore'});
 const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res)=>{
  res.setHeader('Cache-Control','no-store');
  if(req.headers.host===proxyHost){
   const url=req.url||'';const start=url.indexOf('&src=');
   proxies.push({source:start<0?'':url.slice(start+5),token:req.headers['x-hero-token'],cookie:req.headers.cookie,referer:req.headers.referer});
   if(start<0||req.headers['x-hero-token']!==token){res.statusCode=401;res.end();return;}
+  if(url.endsWith(publicFailure)){res.statusCode=502;res.setHeader('Content-Type','application/json');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Hero-Error','upstream-http-403');res.end(JSON.stringify({error:'Origin HTTP 403'}));return;}
   res.setHeader('Content-Type','image/png');res.setHeader('Cross-Origin-Resource-Policy','cross-origin');res.setHeader('X-Hero-Original','1000');res.setHeader('X-Hero-Result',String(png.length));res.setHeader('X-Hero-Reason','compressed');res.end(png);return;
  }
+ if(req.url==='/public-test'){
+  const imgs=[...publicAllowed,...publicDenied,publicFailure].map(src=>`<img src="${src}" width="40" height="40">`).join('');
+  res.setHeader('Content-Type','text/html');res.end('<!doctype html>'+imgs);return;
+ }
  if(req.url==='/test-page'){
-  const imgs=[...allowed.slice(0,3),...allowed.slice(5),...denied].map((src,i)=>`<img id="image${i}" src="${src}" width="40" height="40">`).join('');
+  const imgs=[...allowed.slice(0,3),...allowed.slice(5),...denied,...wikiAllowed,...wikiDenied].map((src,i)=>`<img id="image${i}" src="${src}" width="40" height="40">`).join('');
   res.setHeader('Content-Type','text/html');res.end(`<!doctype html>${imgs}<div style="width:40px;height:40px;background-image:url('${allowed[3]}')"></div><iframe src="/frame"></iframe>`);return;
  }
  if(req.url==='/frame'){res.setHeader('Content-Type','text/html');res.end(`<!doctype html><img src="${allowed[4]}" width="40" height="40">`);return;}
@@ -33,7 +44,7 @@ const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res
  origins.push(req.url);res.setHeader('Content-Type','image/png');res.end(png);
 });
 await new Promise(r=>tls.listen(0,'127.0.0.1',r));
-const child=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--no-proxy-server',`--host-resolver-rules=MAP fixture.hero.example.com 127.0.0.1, MAP ${originHost}:443 127.0.0.1:${tls.address().port}, MAP ${proxyHost}:443 127.0.0.1:${tls.address().port}`,'--ignore-certificate-errors','--disable-background-networking','--remote-debugging-port=0',`--user-data-dir=${profile}`,`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,'about:blank'],{stdio:'ignore'});
+const child=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--no-proxy-server',`--host-resolver-rules=MAP fixture.hero.example.com 127.0.0.1, MAP ${originHost}:443 127.0.0.1:${tls.address().port}, MAP ${proxyHost}:443 127.0.0.1:${tls.address().port}, MAP ${wikiHost}:443 127.0.0.1:${tls.address().port}`,'--ignore-certificate-errors','--disable-background-networking','--remote-debugging-port=0',`--user-data-dir=${profile}`,`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,'about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn){let e;for(let i=0;i<80;i++){try{const r=await fn();if(r)return r;}catch(err){e=err;}await sleep(150);}throw e||Error('timeout: browser/extension not reachable (check executable and policy)');}
 async function cdp(url){const w=new WebSocket(url);await new Promise((ok,no)=>{w.onopen=ok;w.onerror=no;});let id=0;const pending=new Map();w.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [ok,no]=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result);}};return {send(method,params={}){return new Promise((ok,no)=>{const i=++id;pending.set(i,[ok,no]);w.send(JSON.stringify({id:i,method,params}));});},close(){w.close();}};}
@@ -75,12 +86,16 @@ try {
  const stats=async()=>(await message({type:'get'})).stats;
  // Verify DNR accepts the proxy rules on a real Chromium (no remote requests).
  const proxy={enabled:true,server:'https://example.com/hero/index.php',token:'a'.repeat(64),mode:'compress'};
- for(const coverage of ['standard','extended','advanced']){
+ for(const coverage of ['standard','extended','public']){
   console.log(`Installing ${coverage} rules via extension messaging`);
-  const count=await save({...proxy,coverage,advancedDomains:['cdn.example.com']});
+  const count=await save({...proxy,coverage,cdnDomains:['cdn.example.com']});
   assert(count>1,`${coverage}: proxy rules must be installed`);
  }
-console.log('Real DNR validation: standard, extended, advanced OK');
+await save({...proxy,coverage:'advanced',advancedDomains:['cdn.example.com']});
+const migrated=(await message({type:'get'})).settings;
+assert.equal(migrated.coverage,'extended');assert.deepEqual(migrated.cdnDomains,['cdn.example.com']);
+assert(!Object.hasOwn(migrated,'advancedDomains'));
+console.log('Real DNR validation: standard, extended, public and legacy migration OK');
 if (!process.argv.includes('--rules-only')) {
 // End-to-end browser network fixture: local HTTPS, mixed public queries,
 // no-extension resources, iframe and CSS background; privacy cases bypass.
@@ -90,12 +105,24 @@ await save(networkSettings);
 await message({type:'reset'});
 pg=await cdp(page.webSocketDebuggerUrl);await pg.send('Page.enable');
 await pg.send('Page.navigate',{url:`https://${originHost}/test-page`});
-await until(()=>proxies.length>=allowed.length&&denied.every(x=>origins.includes(x)));
+await until(()=>proxies.length>=allowed.length+wikiAllowed.length&&denied.every(x=>origins.includes(x))&&wikiDenied.every(x=>origins.includes(x.slice(x.indexOf('/wikipedia/')))));
 for(const src of allowed){const full=`https://${originHost}${src}`;assert(proxies.some(x=>x.source===full&&x.token===token&&!x.cookie&&!x.referer),`proxy/auth: ${src}`);assert(!origins.includes(src),`original fetched: ${src}`);}
 for(const src of denied){assert(origins.includes(src),`privacy bypass: ${src}`);assert(!proxies.some(x=>x.source.endsWith(src)),`unexpected proxy: ${src}`);}
-await until(async()=>await evaluate(pg,`[...document.images].length===${allowed.length-2+denied.length}&&[...document.images].every(i=>i.complete&&i.naturalWidth>0)`));
-const networkStats=await until(async()=>{const s=await stats();return s.compressed>=allowed.length?s:null;});
+for(const src of wikiAllowed){assert(proxies.some(x=>x.source===src&&x.token===token&&!x.cookie&&!x.referer),`wiki proxy: ${src}`);assert(!origins.includes(src.slice(src.indexOf('/wikipedia/'))));}
+for(const src of wikiDenied){assert(!proxies.some(x=>x.source===src),`wiki privacy bypass: ${src}`);}
+await until(async()=>await evaluate(pg,`[...document.images].length===${allowed.length-2+denied.length+wikiAllowed.length+wikiDenied.length}&&[...document.images].every(i=>i.complete&&i.naturalWidth>0)`));
+const networkStats=await until(async()=>{const s=await stats();return s.compressed>=allowed.length+wikiAllowed.length?s:null;});
 assert(networkStats.original>=allowed.length*1000);assert(networkStats.received>=allowed.length*png.length);console.log('Real proxy redirects, headers, mixed query, CSS/iframe and private bypass: OK');
+await save({...networkSettings,coverage:'public',cdnDomains:[originHost]});
+await pg.send('Page.navigate',{url:`https://${originHost}/public-test`});
+await until(()=>publicAllowed.every(src=>proxies.some(x=>x.source===`https://${originHost}${src}`))&&publicDenied.every(src=>origins.includes(src)));
+for(const src of publicDenied)assert(!proxies.some(x=>x.source===`https://${originHost}${src}`),`public query privacy: ${src}`);
+for(const src of publicAllowed){assert(!origins.includes(src),`unexpected original: ${src}`);assert(proxies.some(x=>x.source===`https://${originHost}${src}`&&x.token===token));}
+await until(async()=>await evaluate(pg,`[...document.images].length===${publicAllowed.length+publicDenied.length+1}&&[...document.images].every(i=>i.complete&&i.naturalWidth>0)`));
+assert(origins.includes(publicFailure),'failed image must fall back to origin');
+assert(proxies.some(x=>x.source===`https://${originHost}${publicFailure}`),'failed image must first reach proxy');
+await until(async()=>{const s=await stats();return s.errors>=1&&s.fallback>=1;});
+console.log('Public CDN opt-in, actual redirect, sensitive bypass and JSON-error fallback: OK');
 assert.equal(await save({enabled:true,mode:'block',preserve:true,click:true}),1);
 await pg.send('Page.navigate',{url:`http://fixture.hero.example.com:${fixture.address().port}/`});const dims=await until(async()=>{const r=await evaluate(pg,`(()=>{const i=document.querySelector('#image');return i?.complete&&i.naturalWidth?{w:i.width,h:i.height,n:i.naturalWidth,mark:i.getAttribute('data-hero-placeholder')}:null})()`);return r?.mark==='click'?r:null;});assert.deepEqual(dims,{w:240,h:120,n:300,mark:'click'});assert.equal(requests,0,'original should not be downloaded');
 await evaluate(pg,`document.querySelector('#image').click()`);await until(()=>requests===1);await until(async()=>await evaluate(pg,`document.querySelector('#image').naturalWidth===1`));
