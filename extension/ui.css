@@ -127,7 +127,3 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin-top:8px}
 .popup .coverage-help{margin:4px 0 7px;font-size:11px}
 .popup .coverage-help summary .ui-icon{width:12px;height:12px;margin-right:3px}
 .settings h2{display:flex;align-items:center;gap:4px}
-.cache-panel{margin-top:16px;padding:14px;background:var(--soft);border:1px solid var(--line);border-radius:9px}
-.cache-panel h3{margin:0;font-size:14px}.cache-size{font-size:20px;letter-spacing:-.03em}
-.cache-panel progress{width:100%;height:10px;accent-color:var(--focus);margin:10px 0 5px}
-.cache-panel code{display:block;overflow-wrap:anywhere;white-space:normal;margin-top:8px;font-size:12px;color:var(--ink)}

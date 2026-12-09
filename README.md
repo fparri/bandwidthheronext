@@ -4,7 +4,7 @@
 
 Save mobile data and make browsing lighter. FeatherTrim is a free, open-source browser extension that compresses eligible public images through your own PHP server or blocks selected resources before downloading them.
 
-**Version 0.5.2 · Beta · English interface · GPL-3.0-or-later**
+**Version 0.6.0 · Beta · English interface · GPL-3.0-or-later**
 
 ## What you can do
 
@@ -12,14 +12,14 @@ Save mobile data and make browsing lighter. FeatherTrim is a free, open-source b
 - Choose a quality profile and pause data saving on individual sites.
 - Block audio, video and web fonts; load blocked images on demand where supported.
 - Read public articles in a lightweight, text-only HTML Lite view.
-- See measured image savings and manage your private server cache.
+- See measured image savings without storing image files on your server.
 
 ## Get started
 
-1. Download the versioned artifact (`feathertrim-<version>.zip`) from GitHub Actions, or the individual browser ZIP from the project's release. Extract the browser ZIP matching your browser (for example, `feathertrim-chromium-0.5.2.zip`).
+1. Download the versioned artifact (`feathertrim-<version>.zip`) from GitHub Actions, or the individual browser ZIP from the project's release. Extract the browser ZIP matching your browser (for example, `feathertrim-chromium-0.6.0.zip`).
 2. **Chrome / Edge / Brave:** open the browser's Extensions page, enable Developer mode, select **Load unpacked**, and choose the extracted folder.
 3. **Firefox 140+:** open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and choose `manifest.json`. A signed package is required for ordinary permanent installation. These ZIPs are unsigned beta builds.
-4. Open FeatherTrim in the toolbar. For compression or HTML Lite, configure your personal HTTPS PHP server: follow the [server setup guide](SERVER.md), enter the endpoint and access token in **Settings**, choose **Check connection**, and save. API 9 is required.
+4. Open FeatherTrim in the toolbar. For compression or HTML Lite, configure your personal HTTPS PHP server: follow the [server setup guide](SERVER.md), enter the endpoint and access token in **Settings**, choose **Check connection**, and save. API 10 is required.
 5. Turn FeatherTrim **On** and reload a public website. Start with **Compress**, **Balanced** and **Extended**. Blocking works without a server.
 
 ## Choose how much to save
@@ -37,11 +37,11 @@ Save mobile data and make browsing lighter. FeatherTrim is a free, open-source b
 
 ## Understand your savings
 
-The popup shows saved image payload bytes, percentage, compressed images and observed blocked redirects. It is not a mobile billing meter: network overhead, unknown blocked bytes and HTML Lite traffic are not included in image savings. Some images may already be compressed or may not be eligible. Reset clears counters, not settings or cache.
+The popup shows saved image payload bytes, percentage, compressed images and observed blocked redirects. It is not a mobile billing meter: network overhead, unknown blocked bytes and HTML Lite traffic are not included in image savings. Some images may already be compressed or may not be eligible. Reset clears counters, not settings or the browser cache.
 
-## Server cache
+## No image storage on the server
 
-In **Settings → Check connection → Server cache**, see the actual storage location, file count, expired files, disk usage and capacity. Expand **Storage location** for the path. **Clear cache** removes cached image files on the saved server. It does not clear your browser cache or statistics. By default, the server stores cache files in a private system temporary directory (7 days, 250 MiB); your host can remove temporary files. Configure a private persistent directory in `config.php` if you want to locate it via your hosting file manager. See [server setup](SERVER.md).
+Your server fetches and processes images on demand; FeatherTrim does not retain original or compressed images in a persistent server archive. The browser may reuse responses for up to one hour when the original server explicitly allows fresh reuse. Otherwise, each request that reaches PHP is processed again. No manual cache management is necessary. A tiny private counter protects your hosting from excessive requests (180 operations per minute by default). This is not a storage cache.
 
 ## Privacy and limitations
 
@@ -49,7 +49,7 @@ FeatherTrim sends eligible image URLs to your own server, without forwarding sit
 
 ## Updating
 
-Version 0.5.2 fixes a temporary Chromium profile cleanup race in automated testing; the application is unchanged apart from version labels. Existing API 9 installations can keep their settings and server. When upgrading from API 8 or older, use the matching API 9 PHP package. Export your settings before changing installations; the export does not include your token or statistics. When upgrading from API 8, update the server, keep your private `config.php` and token, then install the new extension. Firefox changed add-on ID in 0.5.0: if upgrading from an earlier version, disable or remove that installation and import settings manually. Re-enter the token, check the connection, and save. If you also change the server cache directory, the old files are not moved automatically.
+Version 0.6.0 requires the API 10 PHP package. If your previous version has stored server images, turn FeatherTrim off and clear its server cache once **before** replacing the backend. Then follow the [server upgrade instructions](SERVER.md) to remove the obsolete files and update your private configuration. Keep your endpoint, access token, browser installation folder and browser settings. Reload the extension, use **Check connection**, confirm API 10 and turn data saving back on. If installing into a new browser profile, export and import your settings (the token and statistics are not included).
 
 ## Help and development
 

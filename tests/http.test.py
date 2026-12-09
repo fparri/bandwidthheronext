@@ -1,58 +1,74 @@
-"""Exercise the local PHP endpoint, not external websites. Stdlib only."""
-import json, tempfile, shutil, subprocess, socket, time, urllib.request, urllib.error, hashlib, base64
+"""Local API integration: real PHP endpoint, deterministic upstream fixture only in a temporary copy.
+No network calls to external hosts. Production URL validation and image processing remain active.
+"""
+import base64, json, shutil, socket, subprocess, tempfile, time, urllib.error, urllib.request, struct, zlib
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
+# Valid RGB PNG, large enough to hit the configured pixel limit without requiring GD.
+def chunk(tag,data):
+    return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
+payload=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',2,2,8,2,0,0,0))+chunk(b'IDAT',zlib.compress((b'\0'+b'\x01\x02\x03'*2)*2))+chunk(b'IEND',b'')
 with tempfile.TemporaryDirectory() as temp:
     temp=Path(temp); web=temp/'web';shutil.copytree(root/'server',web,ignore=shutil.ignore_patterns('config.php'))
-    token='a'*64
-    (web/'config.php').write_text("<?php return ['token'=>'"+token+"','cache_dir'=>"+repr(str(temp/'cache'))+"];\n")
+    token='a'*64; rate=temp/'rate'; state=rate/'.rate'
+    (web/'config.php').write_text("<?php return ['token'=>'"+token+"','rate_dir'=>"+repr(str(rate))+",'max_pixels'=>1,'requests_per_minute'=>180];\n")
+    # Replace only the outgoing network transport in the temporary copy. Do not ship a test switch.
+    lib=web/'lib.php';text=lib.read_text();assert text.count('function fetchPublic(')==1
+    lib.write_text(text.replace('function fetchPublic(', 'function fetchPublicNetwork(',1)+'''\nfunction fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent=''): array {
+        validateUrl($url,$imageScope);
+        if($imageScope===null)fail(502,'Fixture HTML unavailable','upstream-network');
+        $headers=['cache-control'=>'public, max-age=120','age'=>'20'];
+        if(str_contains($url,'/no-store.png'))$headers=['cache-control'=>'no-store'];
+        if(str_contains($url,'/no-transform.png'))$headers=['cache-control'=>'public, max-age=120, no-transform'];
+        if(str_contains($url,'/unavailable.png'))fail(502,'Origin HTTP 403','upstream-http-403');
+        return ['body'=>base64_decode('''+repr(base64.b64encode(payload).decode())+'''),'type'=>'image/png','url'=>$url,'browserExpiresAt'=>time()+browserMaxAge($headers,time()),'noTransform'=>str_contains($url,'/no-transform.png')];
+    }\n''')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
     proc=subprocess.Popen(['php','-S',f'127.0.0.1:{port}','-t',str(web)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     def request(query, auth=True, method='GET'):
         req=urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+query,headers={'X-FeatherTrim-Token':token} if auth else {},method=method)
         try:
-            with urllib.request.urlopen(req,timeout=3) as r: return r.status,json.load(r)
-        except urllib.error.HTTPError as e: return e.code,json.load(e)
+            with urllib.request.urlopen(req,timeout=3) as r: return r.status,dict(r.headers),r.read()
+        except urllib.error.HTTPError as e: return e.code,dict(e.headers),e.read()
+    def image(source,scope='extended'):
+        return request('op=image&q=65&side=1920&gray=0&scope='+scope+'&src='+source)
+    def success(source,scope='extended',cc='private, max-age=100',reason='pixel-limit'):
+        code,h,body=image(source,scope)
+        assert code==200,(source,code,body)
+        assert h['X-FeatherTrim-Original']==h['X-FeatherTrim-Result']==str(len(payload))
+        assert 'X-FeatherTrim-Cache' not in h and h['Vary']=='X-FeatherTrim-Token'
+        assert h['Content-Type']=='image/png' and h['Cross-Origin-Resource-Policy']=='cross-origin' and h['X-FeatherTrim-Reason']==reason and body==payload
+        if cc=='no-store':assert h['Cache-Control']==cc,(h,cc)
+        else:
+            expected=int(cc.split('=')[1]); actual=h['Cache-Control']
+            suffix=', no-transform' if reason=='no-transform' else ''
+            assert actual in {f'private, max-age={n}, must-revalidate'+suffix for n in range(expected-2,expected+1)}, (actual,cc)
     try:
         for _ in range(50):
-            try: status,data=request('op=check');break
+            try: status,h,body=request('op=check');break
             except OSError:time.sleep(.1)
         else: raise RuntimeError('PHP did not start')
-        assert status==200 and data['cache'] and data['apiVersion']==9 and 'webp' in data, (status,data)
-        assert request('op=check',False)[0]==401
-        assert data['cacheInfo']=={'path':str(temp/'cache'),'files':0,'bytes':0,'expiredFiles':0} and data['cacheError'] is None
-        assert 'cacheInfo' not in request('op=check',False)[1]
+        data=json.loads(body);assert status==200 and data['rateLimiter'] and data['rateError'] is None and data['apiVersion']==10 and 'webp' in data,(status,data)
+        assert h['Cache-Control']=='no-store' and not any('cache' in k.lower() for k in data)
+        assert state.read_bytes()==b'' and request('op=check',False)[0]==401
+        assert request('op=check',method='POST')[0]==405
+        assert request('op=purge')[0]==400 and request('op=purge',method='POST')[0]==405
         assert request('op=image&q=65&side=1920&gray=0&src=https://cdn.example.com/a.jpg')[0]==400
-        assert request('op=image&q=65&side=1920&gray=0&scope=advanced&src=https://cdn.example.com/a.jpg')[0]==400
-        assert request('op=purge')[0]==405
-        assert request('op=purge',method='POST')==(200,{'removed':0})
-        # Reject dangerous targets before any outgoing network call.
-        assert request('op=image&q=65&side=1920&gray=0&scope=standard&src=https://127.0.0.1/a.png')[0]==400
-        assert request('op=html&url=http%3A%2F%2F127.0.0.1%2F')[0] in (400,503) # 503 if cURL is absent
-        # Seed a cache fixture to verify the real PHP image HTTP response (no external network).
-        source='https://cdn.example.com/photo.png'
-        payload=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=')
-        key=hashlib.sha256(('v3|65|1920|0|'+source).encode()).hexdigest()
-        (temp/'cache'/f'{key}.bin').write_bytes(json.dumps({'mime':'image/png','original':len(payload)*2}).encode()+b'\n'+payload)
-        q='op=image&q=65&side=1920&gray=0&scope=standard&src='+source
-        req=urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+q,headers={'X-FeatherTrim-Token':token})
-        with urllib.request.urlopen(req,timeout=3) as r:
-            assert r.status==200 and r.headers['X-FeatherTrim-Original']==str(len(payload)*2)
-            assert r.headers['X-FeatherTrim-Result']==str(len(payload)) and r.headers['X-FeatherTrim-Cache']=='HIT'
-            assert r.headers['Content-Type']=='image/png' and r.headers['Cross-Origin-Resource-Policy']=='cross-origin' and r.headers['X-FeatherTrim-Reason']=='unchanged' and r.read()==payload
-        status,info=request('op=check'); assert status==200 and info['cacheInfo']['files']==1 and info['cacheInfo']['bytes']>len(payload)
-        # Multiple query parameters are an opaque source tail, not PHP settings.
-        dynamic='https://cdn.example.com/image/123?width=800&q=80&format=webp'
-        key=hashlib.sha256(('v3|65|1920|0|'+dynamic).encode()).hexdigest()
-        (temp/'cache'/f'{key}.bin').write_bytes(json.dumps({'mime':'image/png','original':len(payload)*2}).encode()+b'\n'+payload)
-        q='op=image&q=65&side=1920&gray=0&scope=extended&src='+dynamic
-        req=urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+q,headers={'X-FeatherTrim-Token':token})
-        with urllib.request.urlopen(req,timeout=3) as r:
-            assert r.status==200 and r.headers['X-FeatherTrim-Cache']=='HIT' and r.read()==payload
+        assert image('https://cdn.example.com/a.jpg','advanced')[0]==400
+        assert image('https://127.0.0.1/a.png','standard')[0]==400
+        assert request('op=html&url=http%3A%2F%2F127.0.0.1%2F')[0]==400
+        assert state.read_bytes()==b'', 'Rejected/diagnostic calls consumed rate budget'
+        if int(time.time())%60>=57:time.sleep(4)
+        success('https://cdn.example.com/photo.png','standard');first=json.loads(state.read_text())
+        success('https://cdn.example.com/photo.png','standard');second=json.loads(state.read_text())
+        assert second['count']==first['count']+1 and second['window']==first['window'], 'Repeat must consume rate budget'
+        success('https://cdn.example.com/image/123?width=800&q=80&format=webp')
+        success('https://cdn.example.com/no-store.png',cc='no-store')
+        success('https://cdn.example.com/no-transform.png',cc='private, max-age=120',reason='no-transform')
+        code,h,body=image('https://cdn.example.com/unavailable.png');assert code==502 and h['X-FeatherTrim-Error']=='upstream-http-403' and h['Cache-Control']=='no-store'
         for tail in ['?webp&token=secret','?webp=1','?webp&scope=advanced','?token=secret','?width=800&op=purge','?width=800&gray=1','?width=800&signature=abc','?width=800&side=0']:
-            assert request('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/a'+tail)[0]==400
-        # Real public GEDI URL tails and percent-encoded paths remain byte-for-byte intact.
+            assert image('https://cdn.example.com/a'+tail)[0]==400
         for source in ['https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail',
                        'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Madonna_del_mare_Riccione.jpg/250px-Madonna_del_mare_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail',
                        'https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/07/123114719-466896e8-ce04-4961-a4d8-bd5fb877f7c3.jpg?webp',
@@ -60,38 +76,23 @@ with tempfile.TemporaryDirectory() as temp:
                        'https://www.gedistatic.it/content/gnn/img/lastampa/2026/12/06/173107554-5bd07ab7-1f7c-43cc-ab37-2e83fc492c2e.jpg?webp',
                        'https://cdn.example.com/300x200/smart/https%3A//images.example.com/photo.jpg?',
                        'https://cdn.example.com/300x200/smart/https%3A%2F%2Fimages.example.com%2Fphoto.jpg']:
-            key=hashlib.sha256(('v3|65|1920|0|'+source).encode()).hexdigest()
-            (temp/'cache'/f'{key}.bin').write_bytes(json.dumps({'mime':'image/png','original':len(payload)*2}).encode()+b'\n'+payload)
-            with urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/index.php?op=image&q=65&side=1920&gray=0&scope=extended&src='+source,headers={'X-FeatherTrim-Token':token}),timeout=3) as r:
-                assert r.status==200 and r.headers['X-FeatherTrim-Cache']=='HIT' and r.read()==payload
+            success(source)
         for path in ['a%2fprivate/photo.jpg','https%3A//127.0.0.1/photo.jpg','photo%252F.jpg','photo%3Ftoken%3Dsecret.jpg']:
-            assert request('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/'+path)[0]==400
-        # Explicit public CDN scope: raw opaque query, no source-parameter reinterpretation.
-        public='https://cdn.example.com/image?crop=16%3A9&custom=opaque-value&q=tbn:ANd9GcT_example'
-        key=hashlib.sha256(('v3|65|1920|0|'+public).encode()).hexdigest()
-        (temp/'cache'/f'{key}.bin').write_bytes(json.dumps({'mime':'image/png','original':len(payload)*2}).encode()+b'\n'+payload)
-        public_prefix='op=image&q=65&side=1920&gray=0&scope=public&src='
-        with urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+public_prefix+public,headers={'X-FeatherTrim-Token':token}),timeout=3) as r:
-            assert r.status==200 and r.headers['X-FeatherTrim-Cache']=='HIT' and r.read()==payload
+            assert image('https://cdn.example.com/'+path)[0]==400
+        success('https://cdn.example.com/image?crop=16%3A9&custom=opaque-value&q=tbn:ANd9GcT_example','public')
         for tail in ['?custom=opaque&token=secret','?x-amz-credential=abc','?foo=%26token%3Dabc','?foo=eyJabc.def.ghi','?op=purge','?scope=public']:
-            rejected=urllib.request.Request(f'http://127.0.0.1:{port}/index.php?'+public_prefix+'https://cdn.example.com/image'+tail,headers={'X-FeatherTrim-Token':token})
-            try:
-                urllib.request.urlopen(rejected,timeout=3)
-                raise AssertionError('Sensitive public query accepted')
-            except urllib.error.HTTPError as e:
-                assert e.code==400 and e.headers['X-FeatherTrim-Error']=='http-400'
-        # Even with the upstream limit exhausted, cached images remain available.
-        while int(time.time())%60>=57: time.sleep(.15)
-        (temp/'cache'/'.rate').write_text(json.dumps({'window':int(time.time())//60,'count':180}))
-        with urllib.request.urlopen(req,timeout=3) as r: assert r.status==200 and r.headers['X-FeatherTrim-Cache']=='HIT'
-        assert request('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/uncached.png')[0]==429
-        # An expired file remains visible in occupancy diagnostics until cleanup.
-        import os
-        old=time.time()-604801
-        os.utime(temp/'cache'/f'{key}.bin',(old,old))
-        status,info=request('op=check');assert status==200 and info['cacheInfo']['expiredFiles']==1
-        (temp/'cache'/'.rate').unlink()
-        status,result=request('op=purge',method='POST');assert status==200 and result['removed']>0
-        status,info=request('op=check');assert status==200 and info['cacheInfo']['files']==0 and info['cacheInfo']['bytes']==0
-        print('HTTP auth, explicit scope, diagnostics (private path/usage/expiry), purge, URL rejection, image headers, cache-hit rate isolation: OK')
+            code,h,_=image('https://cdn.example.com/image'+tail,'public');assert code==400 and h['X-FeatherTrim-Error']=='http-400'
+        # Only the numeric counter is persisted, even for repeat image requests.
+        assert {p.name for p in rate.iterdir()}=={'.rate'}
+        assert set(json.loads(state.read_text()))=={'window','count'}
+        assert not list(temp.rglob('*.bin')) and not list(temp.rglob('.gc'))
+        if int(time.time())%60>=57:time.sleep(4)
+        state.write_text(json.dumps({'window':int(time.time())//60,'count':180}))
+        assert image('https://cdn.example.com/photo.png','standard')[0]==429
+        assert image('https://cdn.example.com/uncached.png')[0]==429
+        assert request('op=html&url=https%3A%2F%2Fexample.com%2F')[0]==429
+        assert request('op=check')[0]==200
+        state.write_text('broken');code,_,body=request('op=check');data=json.loads(body);assert code==200 and not data['rateLimiter'] and not data['ready']
+        assert image('https://cdn.example.com/photo.png','standard')[0]==503
+        print('HTTP API 10: auth, URL policies, browser-only cache headers, repeated fetch budget, no image files, rate limit and fail-closed state: OK (upstream fixture)')
     finally:proc.terminate();proc.wait(timeout=5)

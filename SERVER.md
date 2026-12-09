@@ -1,55 +1,57 @@
 # FeatherTrim — self-hosted PHP server
 
-API 9 · PHP 8.4+ · Beta. Use only a personal, authenticated endpoint. The server requires GD with WebP, cURL, DOM HTMLDocument, EXIF (recommended) and HTTPS; AVIF decoding is optional. Recommended memory limit: 128 MiB. No database, Composer, Node server, VPS or cron is required. Your hosting must allow outbound DNS and HTTP(S), and private filesystem writes.
+API 10 · PHP 8.4+ · Beta. Use only a personal, authenticated HTTPS endpoint. Requires GD with WebP, cURL, DOM HTMLDocument, EXIF (recommended) and HTTPS; AVIF decoding is optional. Recommended memory limit: 128 MiB. No database, Composer, Node server, VPS or cron. The host must allow outbound DNS and HTTP(S) and a private writable directory for a small rate-limit counter.
 
 ## Install or update
 
-1. Extract the PHP ZIP and upload the files including `.htaccess` to a directory such as `public_html/feathertrim/`. Make sure PHP files are executed, not served as source. Never publish backups of configuration files. Apache 2.4 needs AllowOverride enabled for the supplied restrictions; on Nginx configure equivalent denial for configuration, library, cache and backup files.
-2. Copy `config.example.php` to `config.php` for a new installation. Generate a 64-character hexadecimal token locally with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` or `openssl rand -hex 32`. Insert it in `$token`. For an update, keep your existing private config and token; use the matching API 9 extension. No authentication aliases are provided.
-3. Set `cache_dir` to a private absolute directory outside **all** web document roots. The directory must be writable by PHP and owned by the PHP user where ownership can be checked. Mode 0700 is enforced. PHP can create the directory; the default is `sys_get_temp_dir() . '/feathertrim-' . hash('sha256', __DIR__ . $token)`.
-4. In the extension, enter `https://your-domain.example/feathertrim/index.php` and the token, then **Check connection → Save settings**. The connection must report API 9 and required modules. Enable data saving and reload a public page.
+1. Extract the PHP ZIP and upload all files, including `.htaccess`, to a directory such as `public_html/feathertrim/`. Make sure PHP files execute rather than being served as source. Apache 2.4 needs AllowOverride enabled; the supplied rules deny direct access to every file except `index.php`. Configure equivalent restrictions on Nginx or other servers. Never publish configuration backups.
+2. For a new installation copy `config.example.php` to `config.php`, generate a 64-character hexadecimal token locally with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` or `openssl rand -hex 32`, and set `$token`. Keep this file and token private. For upgrades see below.
+3. The default private rate-limit directory is automatically created under `sys_get_temp_dir()` as `feathertrim-rate-<hash>`. If required by your hosting, set `rate_dir` to a dedicated absolute path outside **all** web document roots (e.g. `/home/myaccount/feathertrim-rate`). This is an example, not your actual account path. The directory must be writable and owned by the PHP user where ownership can be checked; 0700 directory and 0600 state-file permissions are enforced. Do not select an account home or a shared folder: use a dedicated directory. Respect `open_basedir`; never set permissions to 0777.
+4. In the extension enter `https://your-domain.example/feathertrim/index.php` and the token, select **Check connection**, confirm API 10 and **Ready**, then **Save settings**. Enable data saving and reload a public page.
 
-Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server's User-Agent is `FeatherTrim/0.5.2` with the optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
+Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server User-Agent is `FeatherTrim/0.6.0` with optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
 
-## Where is the cache?
+## Upgrade from API 9 or earlier
 
-The default directory is created in the PHP temporary directory, often `/tmp` on Linux. It may be invisible in FTP or the hosting file manager, and a provider can clean it. The exact resolved path is reported after authenticated **Check connection**, under **Server cache → Storage location**. For persistent, visible storage, use an absolute private path. For example, if your account home is `/home/myaccount` and document root is `/home/myaccount/public_html`, edit `config.php`:
+- Turn the extension off and clear the old server image cache using the old settings page and backend, before replacing PHP files. If the cache was already empty, no image files need removing.
+- Upload the API 10 backend. Preserve your private token and non-cache settings; use the new `config.example.php` as a reference. Remove the obsolete `cache_dir`, `ttl`, `max_cache`, `gc_interval` settings and the old `cache.php` file manually; simply extracting a ZIP does not delete obsolete files. Never overwrite `config.php` with a placeholder token. The new implementation has no migration or cleanup code for the old image archive.
+- If you want to delete the old private cache directory, do so manually only after ensuring the old backend is no longer active and verifying that it is the dedicated old directory. If the temporary path is inaccessible, ask your hosting provider. It may be cleaned automatically but this is not guaranteed. Do not delete the whole system temporary directory or the new rate-limit directory. The old browser cache expires according to the browser's own policy; clearing it is optional.
+- Update the existing browser installation in its original folder. The browser IDs, settings, statistics and access-token header are unchanged. Check API 10 in Settings. The old API's image-cache operations are not supported.
 
-```php
-'cache_dir' => '/home/myaccount/feathertrim-cache',
-```
-
-This path is an example, not your actual account path. Ensure it is outside every public web root, permitted by hosting restrictions such as `open_basedir`, and writable by PHP. Do not place it inside `public_html`, even if access is denied by `.htaccess`. Do not loosen permissions to 0777. The server rejects a detected public or unsafe directory. Keep config and token private.
-
-If changing `cache_dir`, clear the old server cache using its current configuration first (or remove the old private cache files through your hosting manager), then change the path. No automatic migration or cleanup of a different directory is attempted. If you keep your config unchanged, the existing cache format v3 remains usable.
+## Runtime configuration
 
 | Setting | Default | Meaning |
 |---|---:|---|
-| `ttl` | 604800 seconds | 7 days from creation |
-| `max_cache` | 262144000 bytes | 250 MiB, oldest-first eviction |
-| `gc_interval` | 900 seconds | Periodic cleanup on image requests; quota enforced on writes |
+| `rate_dir` | private system temp directory | One counter file, `.rate` |
 | `max_input` | 5242880 bytes | 5 MiB input |
 | `max_pixels` | 10000000 | Pixel limit |
-| `requests_per_minute` | 180 | Upstream request limit per instance |
+| `requests_per_minute` | 180 | Image/HTML operations per fixed minute, per instance |
 
-Cache entries are hashed `.bin` files with JSON metadata followed by image bytes. Expired entries are never served; they may remain on disk until cleanup during activity. File counts and disk bytes include expired entries and metadata, not auxiliary lock/rate/temp files. Cacheable responses can also be stored privately by the browser for up to one hour. Clear cache removes server entries, not browser cache or statistics. Private/no-store/no-cache, Set-Cookie and unsupported Vary responses are not stored. Cache hits do not consume upstream rate budget. Do not make the server a public proxy.
+The rate limiter uses PHP `flock()` on the private `.rate` file, which contains only the current minute and count (no image URLs, image data, IP addresses or tokens). Checks do not consume the budget. Requests that reach PHP and pass initial validation consume one operation; redirects may generate up to three upstream HTTP requests per operation. This is a fixed-window operation budget, not a simultaneous-request limit or a distributed quota. If the state is inaccessible or invalid, requests fail closed with HTTP 503; reaching the budget yields 429. Filesystem locks must work for the PHP workers on your host. See https://www.php.net/manual/en/function.flock.php . If the counter is corrupt, stop requests and remove only the dedicated `.rate` file before restarting; never remove a live lock file.
+
+## Image storage and browser caching
+
+There is no persistent PHP image cache, database, cache eviction task, quota, purge operation or server cache dashboard. Image processing occurs on demand, in memory; JPEG EXIF parsing may use a short-lived PHP temporary file that is closed immediately. The host may independently keep access logs or use its own infrastructure, which is outside FeatherTrim's control.
+
+The server defaults to `Cache-Control: no-store`. When the final, non-redirected origin response explicitly supplies fresh `max-age` or `Expires`, the server may send `Cache-Control: private, max-age=N, must-revalidate` and `Vary: X-FeatherTrim-Token`, with N capped at 3600 seconds and reduced by the origin's age, elapsed fetch/processing time and expiry. `private`, `no-cache`, `no-store`, `Set-Cookie`, unknown `Vary`, missing/invalid freshness and redirects cause conservative `no-store`. `no-transform` is honored by returning the original supported raster unchanged. This policy does not promise a browser cache hit; browser partitioning, request context and browser policy determine reuse. The image test bypasses browser cache deliberately, so repeating it sends another operation to PHP. Read https://www.rfc-editor.org/rfc/rfc9111.html (§4.2, §5.2).
 
 ## API and security
 
-All calls require `X-FeatherTrim-Token`, never a token in the URL. `GET ?op=check` returns PHP/module support, API 9, limits and `cacheInfo` (resolved `path`, `files`, `bytes`, `expiredFiles`; null if unavailable). Cache inspection is on demand, after authentication. `POST ?op=purge` removes cached entries. `GET ?op=html&url=<encoded-public-URL>` returns selected text in JSON, optionally gzip. `GET ?op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.org/path/image?width=800&q=80` uses an opaque source tail; `scope` is required and must be `standard`, `extended` or `public`.
+All calls require `X-FeatherTrim-Token`, never a token in the URL. `GET ?op=check` returns PHP/module support, API 10, `rateLimiter`, `rateError` and limits. `GET ?op=html&url=<encoded-public-URL>` returns selected text in JSON, optionally gzip. `GET ?op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.org/path/image?width=800&q=80` uses an opaque source tail; `scope` must be `standard`, `extended` or `public`.
 
-The image response exposes `X-FeatherTrim-Original`, `X-FeatherTrim-Result`, `X-FeatherTrim-Reason` and `X-FeatherTrim-Cache`. Errors expose `X-FeatherTrim-Error` and JSON. Chromium ORB may block a JSON image error before all metadata becomes observable. No browser security protection is disabled. Authentication, SSRF validation, global IP checks, DNS pinning, verified TLS, maximum two validated redirects and input limits remain in force. `public` is an explicit client-side opt-in on public CDN hosts, not a server ACL; the authenticated caller chooses scope. On a cross-host redirect public scope becomes extended. URL filters are heuristic, not a guarantee of public content. No site cookies, authorization or referrer forwarded. Provider access logs may contain source URLs; manage their retention. PHP validates raster data before decoding; animations, unsupported formats, oversized images and no-gain results can be left unchanged. Server CPU and upstream bandwidth are not part of client savings.
+Image responses expose `X-FeatherTrim-Original`, `X-FeatherTrim-Result` and `X-FeatherTrim-Reason`. Errors expose `X-FeatherTrim-Error` and JSON; Chromium ORB may block JSON in image context. Authentication, SSRF validation, global IP checks, DNS pinning, verified TLS, maximum two validated redirects and input limits remain in force. `public` is an explicit client-side opt-in on public CDN hosts, not a server ACL; the authenticated caller chooses scope. On a cross-host redirect public scope becomes extended. URL filters are heuristic, not a guarantee of public content. No site cookies, authorization or referrer forwarded. Provider access logs may contain source URLs; manage their retention. PHP validates raster data before decoding; animations, unsupported formats, oversized images, no-transform and no-gain results can be left unchanged. Server CPU and upstream bandwidth are not part of client savings.
 
 ## Troubleshooting
 
 | Status | Meaning |
 |---|---|
-| 401 | Wrong token or mismatched API package |
-| 400 | Rejected URL or malformed request |
+| 401 | Wrong token |
+| 400 | Rejected URL, malformed request or unknown operation |
+| 405 | Unsupported HTTP method |
 | 413 | Input exceeds the configured limit |
 | 415 | Unsupported resource type |
 | 429 | Rate limit reached |
 | 502 | Origin refused or failed |
-| 503 | Configuration, cache or required PHP module unavailable |
+| 503 | Configuration, rate limiter or required PHP module unavailable |
 
-Check the endpoint and token, PHP version, required modules and private cache permissions. Test one public image with **Image test** in Settings. A successful direct test does not prove browser interception. If compression remains unreliable, collect the popup's domain and reason counts without publishing confidential URLs or tokens.
+Check the endpoint and token, PHP version, required modules and private rate-directory permissions. Test one public image with **Image test** in Settings. A successful direct test does not prove browser interception. If compression remains unreliable, collect the popup's domain and reason counts without publishing confidential URLs or tokens. Repeated compression increases server CPU and upstream traffic; measure 429 errors and host resource usage before considering higher limits.

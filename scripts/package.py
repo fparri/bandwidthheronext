@@ -28,6 +28,7 @@ for target in ('chromium','firefox'):
         m['browser_specific_settings']={'gecko':{'id':'feathertrim@local.example','strict_min_version':'140.0','data_collection_permissions':{'required':['websiteContent','browsingActivity']}}}
     files['manifest.json']=(json.dumps(m,indent=2)+'\n').encode();files.update({n:(ROOT/n).read_bytes() for n in ('LICENSE','LICENSE-MIT','NOTICE.md')})
     paths.append(archive(f'feathertrim-{target}-{version}.zip',files))
-server={p.relative_to(ROOT/'server').as_posix():p.read_bytes() for p in (ROOT/'server').rglob('*') if p.is_file() and p.name!='config.php'}
+# Only deploy the API implementation and the public configuration example.
+server={name:(ROOT/'server'/name).read_bytes() for name in ('index.php','lib.php','rate.php','config.example.php','.htaccess')}
 server.update({n:(ROOT/n).read_bytes() for n in ('LICENSE','LICENSE-MIT','NOTICE.md')});server['INSTALL.md']=(ROOT/'SERVER.md').read_bytes();paths.append(archive(f'feathertrim-php-{version}.zip',server))
 paths.sort();(DIST/'SHA256SUMS.txt').write_text(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in paths))

@@ -110,14 +110,39 @@ function redirectTarget(string $base,string $location): string {
     $segments=[];foreach(explode('/',$parts['path']??'/') as $segment){if($segment==='.')continue;if($segment==='..'){if(count($segments)>1)array_pop($segments);continue;}$segments[]=$segment;}
     return $parts['scheme'].'://'.$parts['host'].implode('/',$segments).(isset($parts['query'])?'?'.$parts['query']:'');
 }
-function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.5.2'): array {
+// Accept the normal IMF-fixdate representation; unfamiliar date syntax is not cached.
+function httpDate(string $value): ?int {
+    $date=DateTimeImmutable::createFromFormat('!D, d M Y H:i:s \G\M\T',$value,new DateTimeZone('GMT'));
+    return $date&&$date->format('D, d M Y H:i:s \G\M\T')===$value?$date->getTimestamp():null;
+}
+// Use only explicit origin freshness, with a conservative one-hour cap.
+// This is HTTP metadata for the browser, not a server-side image store.
+function browserMaxAge(array $headers,int $now,int $responseDelay=0): int {
+    $cc=$headers['cache-control']??'';
+    $vary=array_filter(array_map('trim',explode(',',strtolower($headers['vary']??''))));
+    if(isset($headers['set-cookie'])||preg_match('/(?:private|no-store|no-cache)/i',$cc)||preg_match('/no-cache/i',$headers['pragma']??'')||array_diff($vary,['accept','accept-encoding','user-agent']))return 0;
+    // Refuse ambiguous quoted extension values rather than treating an embedded max-age as a directive.
+    $withoutQuotedMaxAge=preg_replace('/(?:^|,)\s*max-age\s*=\s*"[0-9]+"\s*(?=,|$)/i','',$cc);
+    if(str_contains($withoutQuotedMaxAge,'"')||str_contains($withoutQuotedMaxAge,'\\'))return 0;
+    $date=isset($headers['date'])?httpDate($headers['date']):$now;if($date===null)return 0;
+    $age=$headers['age']??'0';if(!ctype_digit($age))return 0;
+    $age=max(min(PHP_INT_MAX-60,(int)$age)+max(0,$responseDelay),$now-$date,0);
+    if(preg_match('/(?:^|,)\s*max-age\b/i',$cc)){
+        if(preg_match_all('/(?:^|,)\s*max-age\s*=\s*(?:"([0-9]+)"|([0-9]+))\s*(?=,|$)/i',$cc,$matches,PREG_SET_ORDER)!==1||preg_match_all('/(?:^|,)\s*max-age\b/i',$cc)!==1)return 0;
+        $ttl=(int)($matches[0][1]!==''?$matches[0][1]:$matches[0][2]);
+    }elseif(isset($headers['expires'])){
+        $expires=httpDate($headers['expires']);if($expires===null)return 0;$ttl=$expires-$date;
+    }else return 0;
+    return (int)max(0,min(3600,$ttl-$age));
+}
+function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.6.0'): array {
     if(!extension_loaded('curl'))fail(503,'cURL unavailable');
     for($hop=0;$hop<=2;$hop++) {
         [$p,$host]=validateUrl($url,$imageScope);$ip=resolvedIp($host);$port=$p['scheme']==='https'?443:80;
         $pin=str_contains($ip,':')?'['.$ip.']':$ip;$body='';$location=null;$type='';$limit=false;$headers=[];
         $ch=curl_init($url);
         curl_setopt_array($ch,[CURLOPT_RESOLVE=>["$host:$port:$pin"],CURLOPT_PROXY=>'',CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTP|CURLPROTO_HTTPS,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_ENCODING=>'',CURLOPT_USERAGENT=>$userAgent,CURLOPT_HTTPHEADER=>['Accept: '.$accept],CURLOPT_HEADERFUNCTION=>function($ch,$line)use(&$location,&$type,&$headers){if(str_starts_with($line,'HTTP/')){$location=null;$type='';$headers=[];}$n=strpos($line,':');if($n!==false){$key=strtolower(trim(substr($line,0,$n)));$value=trim(substr($line,$n+1));$headers[$key]=isset($headers[$key])?$headers[$key].', '.$value:$value;if($key==='location')$location=$value;if($key==='content-type')$type=strtolower(trim(explode(';',$value)[0]));}return strlen($line);},CURLOPT_WRITEFUNCTION=>function($ch,$chunk)use(&$body,&$limit,$max){if(strlen($body)+strlen($chunk)>$max){$limit=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
-        $ok=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
+        $start=time();$ok=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
         if($limit)fail(413,'Resource too large');if($ok===false)fail(502,'Origin unreachable','upstream-network');
         if(in_array($status,[301,302,303,307,308],true)&&$location&&$hop<2){
             $next=redirectTarget($url,$location);
@@ -126,9 +151,8 @@ function fetchPublic(string $url,int $max,string $accept,?string $imageScope=nul
             $url=$next;continue;
         }
         if($status!==200)fail(502,'Origin HTTP '.$status,'upstream-http-'.$status);
-        $vary=array_filter(array_map('trim',explode(',',strtolower($headers['vary']??''))));
-        $cacheable=!isset($headers['set-cookie'])&&!preg_match('/(?:private|no-store|no-cache)/i',$headers['cache-control']??'')&&!array_diff($vary,['accept','accept-encoding','user-agent']);
-        return ['body'=>$body,'type'=>$type,'url'=>$url,'cacheable'=>$cacheable];
+        // A redirect can have different freshness/privacy metadata: do not store that result.
+        $now=time();return ['body'=>$body,'type'=>$type,'url'=>$url,'browserExpiresAt'=>$now+($hop===0?browserMaxAge($headers,$now,$now-$start):0),'noTransform'=>preg_match('/(?:^|,)\s*no-transform\s*(?:,|$)/i',$headers['cache-control']??'')===1];
     }
     fail(502,'Too many redirects');
 }
@@ -148,10 +172,11 @@ function stillGif(string $data): bool {
     return false;
 }
 function unchangedImage(string $data,string $mime,string $reason): array {return ['data'=>$data,'mime'=>$mime,'reason'=>$reason];}
-function imageResult(string $data,int $q,int $side,bool $gray,int $maxPixels): array {
+function imageResult(string $data,int $q,int $side,bool $gray,int $maxPixels,bool $noTransform=false): array {
     $info=@getimagesizefromstring($data);$mime=$info['mime']??'';
     if(!in_array($mime,['image/jpeg','image/png','image/webp','image/avif','image/gif'],true))fail(415,'Format not allowed');
     [$w,$h]=$info;if($w<1||$h<1)fail(415,'Invalid image dimensions');
+    if($noTransform)return unchangedImage($data,$mime,'no-transform');
     if($w*$h>$maxPixels)return unchangedImage($data,$mime,'pixel-limit');
     $original=unchangedImage($data,$mime,'unchanged');
     if(($mime==='image/gif'&&!stillGif($data))||($mime==='image/png'&&str_contains($data,'acTL'))||($mime==='image/webp'&&(str_contains($data,'ANIM')||str_contains($data,'ANMF'))))return unchangedImage($data,$mime,'animation');

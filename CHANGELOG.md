@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — Stateless Image Proxy (beta)
+- Remove all persistent server-side image caching, cache files, cache quota/TTL/GC, cache inspection and purge API, cache dashboard and cache-hit headers. No runtime fallback or migration for the removed cache.
+- API 10: retain the fixed-minute authenticated operation limit in one dedicated private numeric state file using PHP file locking. Report rate-limiter readiness instead of image storage.
+- Use browser-only HTTP cache headers with explicit origin freshness, age and fetch/processing time, capped at one hour; honor no-transform. Unknown freshness, redirects and sensitive cache directives default to no-store.
+- Keep English UI compact, current profiles, interception rules, SSRF checks, fallback, browser-cache diagnostics, settings, IDs, statistics, HTML Lite and versioned artifacts. No adaptive classification.
+- Update user README, server upgrade instructions, Master Prompt and tests. Clear old image files before upgrading; remove the obsolete cache.php manually. No new runtime dependencies.
+
 ## 0.5.2 — Browser smoke cleanup (beta)
 - Fix intermittent ENOTEMPTY when removing the temporary Chromium profile after the browser exits, using bounded native filesystem retries.
 - Preserve the original test error if cleanup also fails; keep all CI assertions and mandatory gates.

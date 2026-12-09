@@ -16,7 +16,7 @@ chrome.declarativeNetRequest={
  updateSessionRules:async({removeRuleIds})=>{sessionRules=sessionRules.filter(r=>!removeRuleIds.includes(r.id));}
 };
 chrome.action={setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}};
-let response=new Response(new Uint8Array(100),{headers:{'X-FeatherTrim-Original':'1000','X-FeatherTrim-Result':'100','Content-Type':'image/webp','X-FeatherTrim-Cache':'MISS'}});
+let response=new Response(new Uint8Array(100),{headers:{'X-FeatherTrim-Original':'1000','X-FeatherTrim-Result':'100','Content-Type':'image/webp'}});
 let lastFetch;
 const ctx=vm.createContext({chrome,console,URL,AbortSignal,TextEncoder,setTimeout,clearTimeout,fetch:async(url,opts)=>{lastFetch={url,opts};return response;}});
 for(const f of ['core.js','background.js'])vm.runInContext(fs.readFileSync('extension/'+f,'utf8'),ctx);
@@ -24,9 +24,9 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
 (async()=>{
  dynamicRules=[{id:40,action:{type:'redirect',redirect:{regexSubstitution:'obsolete-rule'}}}];
  await handlers.installed();assert.equal(db.settings.coverage,'extended');assert.equal(db.settings.cdnDomains[0],'cdn.example.com');assert(dynamicRules.length>1);assert(!dynamicRules.some(r=>r.id===40));
- const before=lastFetch;let denied=await message({type:'purge',server:'https://other.example.net/index.php',token:db.settings.token});assert.equal(denied.ok,false);assert.equal(lastFetch,before);
+ const before=lastFetch;let denied=await message({type:'purge',server:'https://other.example.net/index.php',token:db.settings.token});assert.equal(denied.ok,false);assert.equal(lastFetch,before);assert.match(denied.error,/Unknown operation/);
  const url='https://cdn.example.net/photo.jpg';
- let r=await message({type:'image-test',url});assert.equal(r.ok,true);assert.equal(r.original,1000);assert.equal(r.received,100);assert.equal(r.mime,'image/webp');assert.equal(lastFetch.opts.credentials,'omit');assert.equal(lastFetch.opts.redirect,'error');assert.equal(lastFetch.opts.headers['X-FeatherTrim-Token'],'a'.repeat(64));assert.equal(db.stats,undefined);
+ let r=await message({type:'image-test',url});assert.equal(r.ok,true);assert.equal(r.original,1000);assert.equal(r.received,100);assert.equal(r.mime,'image/webp');assert.equal(r.cache,undefined);assert.equal(lastFetch.opts.cache,'no-store');assert.equal(lastFetch.opts.credentials,'omit');assert.equal(lastFetch.opts.redirect,'error');assert.equal(lastFetch.opts.headers['X-FeatherTrim-Token'],'a'.repeat(64));assert.equal(db.stats,undefined);
  response=new Response(JSON.stringify({error:'Origin unavailable'}),{status:502});r=await message({type:'image-test',url});assert.equal(r.ok,false);assert.match(r.error,/HTTP 502/);
  response=new Response(new Uint8Array(101),{headers:{'X-FeatherTrim-Original':'1000','X-FeatherTrim-Result':'100','Content-Type':'image/webp'}});r=await message({type:'image-test',url});assert.equal(r.ok,false);assert.match(r.error,/size mismatch/);
  const proxy=lastFetch.url;

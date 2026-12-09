@@ -1,13 +1,13 @@
 'use strict';
 const {$, call, status, run} = UI;
-let state, savedConnection, checkedConnection=null;
+let state;
 const lists=['only','excluded','cdnDomains'];
 const fields=['server','token','quality','maxSide','coverage'];
 function showCdn(){$('cdnArea').hidden=$('coverage').value!=='public';}
 function render(){
   for(const k of fields)$(k).value=state[k];
   for(const k of lists)$(k).value=state[k].join('\n');
-  $('grayDisplay').checked=state.grayDisplay;showCdn();$('cachePanel').hidden=true;checkedConnection=null;
+  $('grayDisplay').checked=state.grayDisplay;showCdn();status('',false,'diagnostics');
 }
 function read(){
   const next={...state};
@@ -20,32 +20,22 @@ function read(){
   return FeatherTrim.normalize(next);
 }
 async function init(){
-  state=(await call('get')).settings;savedConnection={server:state.server,token:state.token};render();$('coverage').addEventListener('change',showCdn);
-  $('form').addEventListener('submit',e=>{e.preventDefault();run($('save'),async()=>{const next=read();if(next.coverage==='public'&&state.coverage!=='public'&&!confirm('Allow broader queries on these CDNs? Use public image domains only.'))return;state=(await call('save',{settings:next})).settings;savedConnection={server:state.server,token:state.token};render();status('Settings saved. Reload open pages.');});});
+  state=(await call('get')).settings;render();$('coverage').addEventListener('change',showCdn);
+  $('form').addEventListener('submit',e=>{e.preventDefault();run($('save'),async()=>{const next=read();if(next.coverage==='public'&&state.coverage!=='public'&&!confirm('Allow broader queries on these CDNs? Use public image domains only.'))return;state=(await call('save',{settings:next})).settings;render();status('Settings saved. Reload open pages.');});});
   function showConnection(r, connection){
     if(connection.server!==$('server').value.trim()||connection.token!==$('token').value.trim())return;
-    checkedConnection=connection;
-    const ok=r.ready&&r.apiVersion===9;
-    status(`PHP ${r.php} · API ${r.apiVersion||'—'} · WebP ${r.webp?'OK':'missing'} · cURL ${r.curl?'OK':'missing'} · DOM ${r.dom?'OK':'missing'}. ${ok?'Ready.':r.apiVersion!==9?'Install the matching PHP package (API 9).':(r.cacheError||'Check PHP modules and cache.')}`,!ok,'diagnostics');
-    const c=r.cacheInfo;$('cachePanel').hidden=!c;
-    if(!c)return;
-    $('cacheSize').textContent=FeatherTrim.bytes(c.bytes)+' / '+FeatherTrim.bytes(r.maxCache);
-    $('cacheFiles').textContent=`${c.files} files · ${c.expiredFiles} expired`;
-    $('cacheUsage').value=Math.min(100,100*c.bytes/r.maxCache);
-    $('cacheLimits').textContent=`TTL ${Math.round(r.ttl/3600)} h · ${r.requestsPerMinute} origin requests/min`;
-    $('cachePath').textContent=c.path;
-    $('purge').disabled=connection.server!==savedConnection.server||connection.token!==savedConnection.token;
+    const ok=r.ready&&r.apiVersion===10&&r.rateLimiter;
+    status(`PHP ${r.php} · API ${r.apiVersion||'—'} · WebP ${r.webp?'OK':'missing'} · cURL ${r.curl?'OK':'missing'} · DOM ${r.dom?'OK':'missing'} · ${ok?`${r.requestsPerMinute} requests/min. Ready.`:r.apiVersion!==10?'Install the matching PHP package (API 10).':(r.rateError||'Check PHP modules and rate limiter.')}`,!ok,'diagnostics');
   }
   $('check').addEventListener('click',()=>run($('check'),async()=>{
-    $('cachePanel').hidden=true;checkedConnection=null;status('Checking…',false,'diagnostics');const connection=read();showConnection(await call('check',{settings:connection}),connection);
+    status('Checking…',false,'diagnostics');const connection=read();showConnection(await call('check',{settings:connection}),connection);
   },'diagnostics'));
-  for(const key of ['server','token'])$(key).addEventListener('input',()=>{$('cachePanel').hidden=true;checkedConnection=null;status('',false,'diagnostics');});
+  for(const key of ['server','token'])$(key).addEventListener('input',()=>status('',false,'diagnostics'));
   $('testImage').addEventListener('click',()=>run($('testImage'),async()=>{
     status('Testing…',false,'imageDiagnostics');
     const r=await call('image-test',{settings:read(),url:$('testImageUrl').value.trim()});
-    status(`HTTP 200 · ${r.mime} · ${FeatherTrim.bytes(r.original)} → ${FeatherTrim.bytes(r.received)} · saved ${FeatherTrim.bytes(r.original-r.received)} (${Math.round(100*(r.original-r.received)/r.original)}%) · cache ${r.cache} · result ${r.reason}${r.unchanged?' · unchanged image':''}`,false,'imageDiagnostics');
+    status(`HTTP 200 · ${r.mime} · ${FeatherTrim.bytes(r.original)} → ${FeatherTrim.bytes(r.received)} · saved ${FeatherTrim.bytes(r.original-r.received)} (${Math.round(100*(r.original-r.received)/r.original)}%) · result ${r.reason}${r.unchanged?' · unchanged image':''}`,false,'imageDiagnostics');
   },'imageDiagnostics'));
-  $('purge').addEventListener('click',()=>{if(checkedConnection?.server===savedConnection.server&&checkedConnection.token===savedConnection.token&&confirm('Clear the cache on the saved server?'))run($('purge'),async()=>{const connection={...savedConnection};const r=await call('purge',connection);showConnection(await call('check',{settings:connection}),connection);status(`Cache cleared: ${r.removed} files.`,false,'diagnostics');},'diagnostics');});
   $('export').addEventListener('click',()=>run($('export'),async()=>{
     const data=read();delete data.token;
     const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));

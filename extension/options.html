@@ -16,14 +16,6 @@
       <small>64 hex characters · stored locally · excluded from exports.</small>
       <div class="buttons"><button type="button" class="secondary" id="check">Check connection</button></div>
       <p id="diagnostics" class="status" role="status"></p>
-      <div id="cachePanel" class="cache-panel" hidden>
-        <div class="sectionhead"><h3>Server cache</h3><button type="button" class="secondary" id="purge">Clear cache</button></div>
-        <div class="statline"><strong id="cacheSize" class="cache-size">—</strong><small id="cacheFiles">—</small></div>
-        <progress id="cacheUsage" value="0" max="100" aria-label="Cache capacity used"></progress>
-        <small id="cacheLimits"></small>
-        <details><summary>Storage location</summary><code id="cachePath"></code></details>
-        <small>Clearing the server cache does not clear browser cache or statistics.</small>
-      </div>
     </section>
     <section aria-labelledby="compressionTitle">
       <h2 id="compressionTitle"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-5 0v6"/></svg> Coverage &amp; quality</h2>
@@ -50,7 +42,7 @@
     <div class="savebar"><button type="submit" id="save">Save settings</button><button type="button" class="secondary" id="export">Export JSON</button><button type="button" class="secondary" id="import">Import JSON</button></div>
     <input id="file" type="file" accept="application/json,.json" hidden><p id="status" class="status" role="status" aria-live="polite"></p>
   </form>
-  <footer>Local settings · HTML Lite on demand · v0.5.2</footer>
+  <footer>Local settings · HTML Lite on demand · v0.6.0</footer>
 </main>
 </body>
 </html>

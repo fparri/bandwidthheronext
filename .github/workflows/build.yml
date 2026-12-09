@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Syntax, security, cache, image and HTML tests
+      - name: Syntax, security, rate limiting, image and HTML tests
         run: bash scripts/test.sh --full
       - name: HTTP endpoint tests
         run: python3 tests/http.test.py

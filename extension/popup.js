@@ -15,7 +15,7 @@ function showStats(s) {
   $('bar').style.width = pct+'%';
   $('traffic').textContent = `${FeatherTrim.bytes(s.original)} original · ${FeatherTrim.bytes(s.received)} received`;
   for (const k of ['compressed','blocked']) $(k).textContent = s[k].toLocaleString('en-US');
-  const entries = [['Redirect attempts',s.attempted],['Excluded by policy',s.skipped],['Direct originals (incl. fallbacks)',s.direct],['Cached originals',s.originalCache],['Unchanged',s.unchanged],['Unchanged: limits/format*',s.unchangedFormat],['Browser proxy cache',s.cached],['Proxy errors',s.errors],['Rate limit (429)',s.rateLimited],['Input too large (413)',s.tooLarge],['CSP violations observed',s.csp],['Missing headers',s.missingHeaders],['Fallback attempts',s.fallback],['Last HTTP',s.lastHttp||'—'],['Last PHP result',s.lastReason||'—'],['Last HTTP error',s.lastErrorHttp||'—'],['Last error reason',s.lastErrorReason||'—'],['Last network error',s.lastNetworkError||'—']];
+  const entries = [['Redirect attempts',s.attempted],['Excluded by policy',s.skipped],['Direct originals (incl. fallbacks)',s.direct],['Cached originals',s.originalCache],['Unchanged',s.unchanged],['Unchanged: limits/policy/format*',s.unchangedFormat],['Browser proxy cache',s.cached],['Proxy errors',s.errors],['Rate limit (429)',s.rateLimited],['Input too large (413)',s.tooLarge],['CSP violations observed',s.csp],['Missing headers',s.missingHeaders],['Fallback attempts',s.fallback],['Last HTTP',s.lastHttp||'—'],['Last PHP result',s.lastReason||'—'],['Last HTTP error',s.lastErrorHttp||'—'],['Last error reason',s.lastErrorReason||'—'],['Last network error',s.lastNetworkError||'—']];
   $('imageStats').replaceChildren(...entries.flatMap(([label,value]) => {
     const dt=document.createElement('dt'), dd=document.createElement('dd');
     dt.textContent=label; dd.textContent=String(value); return [dt,dd];
@@ -77,7 +77,7 @@ async function init(){
   $('domainDetails').addEventListener('toggle',()=>{if($('domainDetails').open)void refreshDomains().catch(e=>status(e.message,true));});
   $('refreshDomains').addEventListener('click',()=>run($('refreshDomains'),refreshDomains));
   for(const k of controls)$(k).addEventListener('change',()=>save(k));
-  $('reset').addEventListener('click',()=>{if(confirm('Reset counters? Cache and settings will be kept.'))run($('reset'),async()=>{await call('reset');showStats(FeatherTrim.empty);showDomains();});});
+  $('reset').addEventListener('click',()=>{if(confirm('Reset counters? Browser cache and settings will be kept.'))run($('reset'),async()=>{await call('reset');showStats(FeatherTrim.empty);showDomains();});});
   $('restoreAll').addEventListener('click',()=>run($('restoreAll'),async()=>{await api.tabs.sendMessage(tab.id,{type:'restore-all'});status('Restore requested in reachable pages and frames.');}));
   $('reload').addEventListener('click',()=>run($('reload'),async()=>{await api.tabs.reload(tab.id);window.close();}));
   $('options').addEventListener('click',()=>api.runtime.openOptionsPage());

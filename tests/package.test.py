@@ -22,7 +22,7 @@ for name in expected:
         assert archive.testzip() is None
         assert {'LICENSE', 'LICENSE-MIT', 'NOTICE.md'} <= set(archive.namelist())
         if name.startswith('feathertrim-php-'):
-            assert 'index.php' in archive.namelist() and 'config.php' not in archive.namelist()
+            assert set(archive.namelist()) == {'index.php','rate.php','lib.php','config.example.php','.htaccess','LICENSE','LICENSE-MIT','NOTICE.md','INSTALL.md'}
         else:
             assert json.loads(archive.read('manifest.json'))['version'] == version
 print(f'Versioned packages, manifests, ZIP integrity and checksums: OK ({version})')

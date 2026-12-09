@@ -68,9 +68,9 @@ async function imageTest(s,source){
  const reader=r.body?.getReader();if(!reader)throw Error('Empty response');let length=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>sizes.received)throw Error('Response size mismatch.');}}finally{await reader.cancel().catch(()=>{});}
  if(length!==sizes.received)throw Error('Response size mismatch.');
- return {...sizes,mime,reason:r.headers.get('X-FeatherTrim-Reason')||'—',cache:r.headers.get('X-FeatherTrim-Cache')||'—'};
+ return {...sizes,mime,reason:r.headers.get('X-FeatherTrim-Reason')||'—'};
 }
-async function serverCall(s,op,source){if(!s.server||!s.token)throw Error('Set up the HTTPS server and token first');const url=new URL(s.server);url.searchParams.set('op',op);if(source)url.searchParams.set('url',source);const r=await fetch(url,{headers:{'X-FeatherTrim-Token':s.token},method:op==='purge'?'POST':'GET',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error(`Server HTTP ${r.status}`);const text=await r.text();if(text.length>1000000)throw Error('Response too large');return {data:JSON.parse(text),length:new TextEncoder().encode(text).length};}
+async function serverCall(s,op,source){if(!s.server||!s.token)throw Error('Set up the HTTPS server and token first');const url=new URL(s.server);url.searchParams.set('op',op);if(source)url.searchParams.set('url',source);const r=await fetch(url,{headers:{'X-FeatherTrim-Token':s.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error(`Server HTTP ${r.status}`);const text=await r.text();if(text.length>1000000)throw Error('Response too large');return {data:JSON.parse(text),length:new TextEncoder().encode(text).length};}
 api.runtime.onMessage.addListener((m,sender,reply)=>{
  if(!m||typeof m.type!=='string')return false;
  const page=isPage(sender);const trusted=typeof sender.url==='string'&&sender.url.startsWith(api.runtime.getURL(''));
@@ -87,7 +87,6 @@ api.runtime.onMessage.addListener((m,sender,reply)=>{
    case 'csp':if(page&&s.enabled&&['compress','gray'].includes(s.mode))add({csp:1});return {};
    case 'image-test':return await imageTest(m.settings?FeatherTrim.normalize(m.settings):s,m.url);
    case 'check':return (await serverCall(m.settings?FeatherTrim.normalize(m.settings):s,'check')).data;
-   case 'purge':{if(m.server!==s.server||m.token!==s.token)throw Error('Save and check the server before clearing its cache.');return (await serverCall(s,'purge')).data;}
    case 'reader':{const {data,length}=await serverCall(s,'html',m.url);await add({html:1,htmlOriginal:Number(data.originalBytes)||0,htmlResult:length});return data;}
    default:throw Error('Unknown operation');
   }
