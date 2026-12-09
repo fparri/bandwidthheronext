@@ -14,26 +14,26 @@
     <header class="topbar">
       <img src="icons/icon128.png" alt="">
       <div class="grow"><h1>FeatherTrim</h1><small>Browse lighter.</small></div>
-      <label class="switch" title="Enable or pause data saving"><input id="enabled" type="checkbox" role="switch"> On</label>
+      <label class="switch" title="Enable or pause data saving"><input id="enabled" type="checkbox" role="switch" aria-label="Enable data saving"><span id="enabledLabel" aria-hidden="true">Off</span></label>
     </header>
     <section class="summary" aria-labelledby="summaryTitle">
-      <div class="sectionhead"><h2 id="summaryTitle">Data saved</h2><button class="textbutton" id="reset">Reset</button></div>
+      <div class="sectionhead"><h2 id="summaryTitle">Data saved</h2><button class="iconbutton" id="reset" aria-label="Reset statistics" title="Reset statistics"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 2.7 6.4M3 4v7h7"/></svg></button></div>
       <div class="statline"><strong class="stat" id="saved">0 B</strong><strong id="percent" class="percent">0%</strong></div>
       <div class="bar" aria-hidden="true"><span id="bar"></span></div>
       <small id="traffic">0 B original · 0 B received</small>
       <div class="grid metrics">
-        <div class="metric"><strong id="compressed">0</strong><small>Compressed</small></div>
-        <div class="metric"><strong id="blocked">0</strong><small>Blocked*</small></div>
+        <div class="metric"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 18 6-6 4 4 3-3 4 4"/></svg><div><strong id="compressed">0</strong><small>Compressed</small></div></div>
+        <div class="metric"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg><div><strong id="blocked">0</strong><small>Blocked*</small></div></div>
       </div>
       
     </section>
     <section aria-labelledby="modeTitle">
-      <h2 id="modeTitle">Data saving</h2>
+      <h2 id="modeTitle" class="visually-hidden">Data saving</h2>
       <div class="grid fields">
-        <div><label for="mode">Images</label><select id="mode"><option value="original">Originals</option><option value="compress">Compress</option><option value="gray">Grayscale</option><option value="block">Block</option></select></div>
-        <div id="qualityArea"><label for="profile">Profile</label><select id="profile"><option value="light">Light</option><option value="balanced">Balanced</option><option value="saving">Saver</option><option value="extreme">Extreme</option><option value="custom">Custom</option></select></div>
+        <div><label for="mode"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 18 6-6 4 4 3-3 4 4"/></svg>Images</label><select id="mode"><option value="original">Originals</option><option value="compress">Compress</option><option value="gray">Grayscale</option><option value="block">Block</option></select></div>
+        <div id="qualityArea"><label for="profile"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-5 0v6"/></svg>Profile</label><select id="profile"><option value="light">Light</option><option value="balanced">Balanced</option><option value="saving">Saver</option><option value="extreme">Extreme</option><option value="custom">Custom</option></select></div>
       </div>
-      <div id="coverageArea"><label for="coverage">Coverage</label><select id="coverage"><option value="standard">Standard</option><option value="extended">Extended (recommended)</option><option value="public">Public CDNs</option></select><small id="coverageHint" class="coverage-hint"></small></div>
+      <div id="coverageArea" class="coverage-row"><label for="coverage"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Coverage</label><select id="coverage"><option value="standard">Standard</option><option value="extended">Extended</option><option value="public">Public CDNs</option></select><details class="coverage-help"><summary><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg> Coverage help</summary><small id="coverageHint" class="coverage-hint"></small></details></div>
       <label class="check" id="grayArea" hidden><input type="checkbox" id="grayDisplay"> Apply visual filter to originals too</label>
       <div id="blockArea" hidden>
         <label class="check"><input type="checkbox" id="preserve"> Preserve layout where possible</label>
@@ -47,8 +47,8 @@
       <label class="check site"><input type="checkbox" id="excluded"> Pause on this site</label>
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </section>
-    <div class="buttons actions"><button class="secondary" id="reload" title="Reload current page">Reload</button><button id="reader">HTML Lite</button><button class="secondary" id="options">Settings</button></div>
-    <details class="diagnostic"><summary>Diagnostics and HTML stats</summary><small class="footnote">Measured image payload savings. *Blocked: observed redirects; unknown bytes excluded.</small><dl id="imageStats"></dl><p id="htmlStats" class="muted"></p><details class="subdetails" id="domainDetails"><summary>Tab domains and reasons</summary><small>Only observed events in this tab, in memory. No full URLs or browsing history stored.</small><ul id="domainStats" class="domain-list"></ul><button class="secondary full" id="refreshDomains">Refresh diagnostics</button></details><footer>Self-hosted · No telemetry · v0.4.1</footer></details>
+    <div class="buttons actions"><button class="secondary" id="reload" title="Reload current page"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11a9 9 0 1 1 2.7 6.4M3 4v7h7"/></svg><span>Reload</span></button><button id="reader"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h7a2 2 0 0 1 2 2v14a3 3 0 0 0-3-3H3zM21 5h-7a2 2 0 0 0-2 2v14a3 3 0 0 1 3-3h6z"/></svg><span>HTML Lite</span></button><button class="secondary" id="options"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg><span>Settings</span></button></div>
+    <details class="diagnostic"><summary>Diagnostics and HTML stats</summary><small class="footnote">Measured image payload savings. *Blocked: observed redirects; unknown bytes excluded.</small><dl id="imageStats"></dl><p id="htmlStats" class="muted"></p><details class="subdetails" id="domainDetails"><summary>Tab domains and reasons</summary><small>Only observed events in this tab, in memory. No full URLs or browsing history stored.</small><ul id="domainStats" class="domain-list"></ul><button class="secondary full" id="refreshDomains">Refresh diagnostics</button></details><footer>Self-hosted · No telemetry · v0.5.0</footer></details>
   </main>
 </body>
 </html>

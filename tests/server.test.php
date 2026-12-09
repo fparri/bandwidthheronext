@@ -4,24 +4,24 @@ require __DIR__.'/../server/lib.php';require __DIR__.'/../server/cache.php';
 function check(bool $c,string $why): void {if(!$c)throw new RuntimeException($why);}
 foreach(['127.0.0.1','10.0.0.1','172.16.0.1','192.168.0.1','169.254.169.254','100.64.0.1','224.1.1.1','0.0.0.0','::1','::ffff:8.8.8.8','fc00::1','fe80::1','2002::1'] as $ip)check(!publicIp($ip),'IP should be denied '.$ip);
 check(publicIp('8.8.8.8'),'public IPv4');check(publicIp('2606:4700:4700::1111'),'public IPv6');
-foreach(['http://127.0.0.1/a','https://a.local/a','https://a.com:443/a','https://a.com/a?token=x','https://x@a.com/a','file:///etc/passwd','https://a.com/a%0d','https://a.com/a#x','https://a.com\\a'] as $u){try{validateUrl($u);throw new RuntimeException('Unexpected URL acceptance '.$u);}catch(HeroError){}}
+foreach(['http://127.0.0.1/a','https://a.local/a','https://a.com:443/a','https://a.com/a?token=x','https://x@a.com/a','file:///etc/passwd','https://a.com/a%0d','https://a.com/a#x','https://a.com\\a'] as $u){try{validateUrl($u);throw new RuntimeException('Unexpected URL acceptance '.$u);}catch(FeatherTrimError){}}
 check(validateUrl('https://cdn.example.com/a%20b.png')[1]==='cdn.example.com','public URL');
-$dir=sys_get_temp_dir().'/hero-test-'.bin2hex(random_bytes(12));$c=['cache_dir'=>$dir,'ttl'=>10,'max_cache'=>1000,'gc_interval'=>1,'max_input'=>1000,'requests_per_minute'=>2];
-try{$cache=new HeroCache($c);$cache->rate();$cache->rate();try{$cache->rate();throw new RuntimeException('rate');}catch(HeroError $e){check($e->status===429,'rate code');}$v=['data'=>str_repeat('x',100),'mime'=>'image/webp','original'=>200];$cache->put('a',$v);check($cache->get('a')['data']===$v['data'],'cache roundtrip');$cache->put('b',[...$v,'data'=>str_repeat('x',900),'original'=>1000]);check(count(glob($dir.'/*.bin'))===1,'cache quota');foreach(glob($dir.'/*.bin') as $p)touch($p,time()-11);check($cache->get('b')===null,'expiry');$cache->put('c',$v);check($cache->purge()===1,'purge');}finally{foreach(scandir($dir)?:[] as $p)if($p!=='.'&&$p!=='..')@unlink($dir.'/'.$p);@rmdir($dir);}
+$dir=sys_get_temp_dir().'/feathertrim-test-'.bin2hex(random_bytes(12));$c=['cache_dir'=>$dir,'ttl'=>10,'max_cache'=>1000,'gc_interval'=>1,'max_input'=>1000,'requests_per_minute'=>2];
+try{$cache=new FeatherTrimCache($c);$cache->rate();$cache->rate();try{$cache->rate();throw new RuntimeException('rate');}catch(FeatherTrimError $e){check($e->status===429,'rate code');}$v=['data'=>str_repeat('x',100),'mime'=>'image/webp','original'=>200];$cache->put('a',$v);check($cache->get('a')['data']===$v['data'],'cache roundtrip');$cache->put('b',[...$v,'data'=>str_repeat('x',900),'original'=>1000]);check(count(glob($dir.'/*.bin'))===1,'cache quota');foreach(glob($dir.'/*.bin') as $p)touch($p,time()-11);check($cache->get('b')===null,'expiry');$cache->put('c',$v);check($cache->purge()===1,'purge');}finally{foreach(scandir($dir)?:[] as $p)if($p!=='.'&&$p!=='..')@unlink($dir.'/'.$p);@rmdir($dir);}
 $strict=in_array('--full',$argv,true);
 if(function_exists('imagewebp')){$im=imagecreatetruecolor(800,600);imagefilledrectangle($im,0,0,800,600,imagecolorallocate($im,35,180,90));ob_start();imagepng($im,null,0);$png=ob_get_clean();$r=imageResult($png,65,400,false,10000000);check($r['mime']==='image/webp','webp');check(strlen($r['data'])<strlen($png),'webp gain');$dim=getimagesizefromstring($r['data']);check($dim[0]===400&&$dim[1]===300,'resize');$big=imageResult($png,65,400,false,10);check($big['data']===$png&&$big['reason']==='pixel-limit','pixel limit safely passes original');echo "GD: OK\n";}elseif($strict)throw new RuntimeException('GD missing');else echo "GD: SKIP (not installed)\n";
 if(class_exists('DOM\\HTMLDocument')){$r=htmlResult('<!doctype html><title>Test</title><article><h1>Titolo</h1><p>Ciao</p><script>evil()</script></article>');check($r['title']==='Test'&&in_array('Ciao',$r['paragraphs'],true)&&!str_contains(implode(' ',$r['paragraphs']),'evil'),'reader');$r=htmlResult('<!doctype html><meta charset="utf-8"><title>HTML Lite</title><main><p>Primo<p>Secondo<script>evil()</script></main>');check($r['title']==='HTML Lite'&&$r['paragraphs']===['Primo','Secondo'],'reader HTML5 implicit paragraph closing');echo "DOM: OK\n";}elseif($strict)throw new RuntimeException('DOM missing');else echo "DOM: SKIP (not installed)\n";
 if($strict)check(extension_loaded('curl')&&function_exists('exif_read_data'),'curl/exif missing');echo "PHP security/cache: OK\n";
 foreach(json_decode(file_get_contents(__DIR__.'/image-policy.json'),true,512,JSON_THROW_ON_ERROR) as [$url,$standard,$extended]){
     foreach(['standard'=>$standard,'extended'=>$extended] as $scope=>$expected){
-        try{validateUrl($url,$scope);$actual=true;}catch(HeroError){$actual=false;}
+        try{validateUrl($url,$scope);$actual=true;}catch(FeatherTrimError){$actual=false;}
         check($actual===$expected,"Coverage $scope: $url");
     }
 }
 [$url,$q,$side,$gray,$scope]=imageParameters('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/image?width=800&q=80');
 check($q===65&&$side===1920&&$gray===false&&$scope==='extended'&&str_ends_with($url,'q=80'),'raw query isolation');
-check(imageParameters('op=image&q=65&side=1920&gray=0&src=https://cdn.example.com/a.jpg')[4]==='standard','legacy API');
-foreach(['&op=purge','&scope=advanced','&gray=1','&side=0','&token=abc'] as $tail){try{imageParameters('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/image?width=800'.$tail);throw new RuntimeException('Unexpected query acceptance');}catch(HeroError){}}
+try{imageParameters('op=image&q=65&side=1920&gray=0&src=https://cdn.example.com/a.jpg');throw new RuntimeException('Missing scope accepted');}catch(FeatherTrimError $e){check($e->status===400,'scope required');}
+foreach(['&op=purge','&scope=advanced','&gray=1','&side=0','&token=abc'] as $tail){try{imageParameters('op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.com/image?width=800'.$tail);throw new RuntimeException('Unexpected query acceptance');}catch(FeatherTrimError){}}
 $box=fn($type,$body='')=>pack('N',8+strlen($body)).$type.$body;
 $still=$box('ftyp','avif'.pack('N',0).'avifmif1').$box('meta','data').$box('mdat','data');
 check(stillAvif($still),'AVIF still container');
@@ -45,7 +45,7 @@ if(function_exists('imagewebp')&&function_exists('imagegif')){
 check(redirectTarget('https://cdn.example.com/a/b.jpg','../photo.jpg?w=800')==='https://cdn.example.com/photo.jpg?w=800','relative redirect');
 check(redirectTarget('https://cdn.example.com/a/b.jpg','?w=800')==='https://cdn.example.com/a/b.jpg?w=800','query redirect');
 check(redirectTarget('http://cdn.example.com/a.jpg','https://cdn.example.com/a.jpg')==='https://cdn.example.com/a.jpg','upgrade redirect');
-try{redirectTarget('https://cdn.example.com/a.jpg','http://cdn.example.com/a.jpg');throw new RuntimeException('downgrade allowed');}catch(HeroError $e){check($e->status===403,'downgrade blocked');}
+try{redirectTarget('https://cdn.example.com/a.jpg','http://cdn.example.com/a.jpg');throw new RuntimeException('downgrade allowed');}catch(FeatherTrimError $e){check($e->status===403,'downgrade blocked');}
 echo "GIF structure and redirect resolution: OK\n";
 
-try{imageParameters('op=image&q=65&side=1920&gray=0&scope=advanced&src=https://cdn.example.com/a.jpg');throw new RuntimeException('Removed scope accepted');}catch(HeroError $e){check($e->status===400,'removed scope rejected');}
+try{imageParameters('op=image&q=65&side=1920&gray=0&scope=advanced&src=https://cdn.example.com/a.jpg');throw new RuntimeException('Removed scope accepted');}catch(FeatherTrimError $e){check($e->status===400,'removed scope rejected');}

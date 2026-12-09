@@ -4,7 +4,7 @@ const api=globalThis.browser||chrome;
 let queue=Promise.resolve();
 const serial=fn=>{const p=queue.then(fn);queue=p.catch(console.error);return p;};
 let currentSettings;
-const settings=async()=>currentSettings??=Hero.normalize((await api.storage.local.get('settings')).settings);
+const settings=async()=>currentSettings??=FeatherTrim.normalize((await api.storage.local.get('settings')).settings);
 let pending={},flushTimer=null;
 const latestKeys=new Set(['lastHttp','lastNetworkError','lastReason','lastErrorHttp','lastErrorReason']);
 // Volatile, bounded diagnosis for the current tab: no paths, queries,
@@ -14,7 +14,7 @@ const tabDomains=new Map();
 const responseErrors=new Map();
 function recordDomain(tabId,url,reason){
  if(!Number.isInteger(tabId)||tabId<0)return;
- const host=Hero.host(url);if(!Hero.domain(host))return;
+ const host=FeatherTrim.host(url);if(!FeatherTrim.domain(host))return;
  if(!tabDomains.has(tabId)){
   if(tabDomains.size>=16)tabDomains.delete(tabDomains.keys().next().value);
   tabDomains.set(tabId,new Map());
@@ -30,13 +30,13 @@ const proxySource=url=>{const i=url.indexOf('&src=');return i<0?'':url.slice(i+5
 async function flushStats(){
  if(flushTimer!==null){clearTimeout(flushTimer);flushTimer=null;}
  if(!Object.keys(pending).length)return;
- const delta=pending;pending={};const s={...Hero.empty,...(await api.storage.local.get('stats')).stats};
+ const delta=pending;pending={};const s={...FeatherTrim.empty,...(await api.storage.local.get('stats')).stats};
  for(const [k,v] of Object.entries(delta))s[k]=latestKeys.has(k)?v:s[k]+v;
  try{await api.storage.local.set({stats:s});}catch(e){for(const [k,v] of Object.entries(delta))if(!latestKeys.has(k))pending[k]=(pending[k]||0)+v;throw e;}
 }
-const stats=async()=>{await flushStats();return {...Hero.empty,...(await api.storage.local.get('stats')).stats};};
+const stats=async()=>{await flushStats();return {...FeatherTrim.empty,...(await api.storage.local.get('stats')).stats};};
 function add(delta,lastHttp,reason,networkError){
- for(const [k,v] of Object.entries(delta))if(k in Hero.empty&&Number.isSafeInteger(v)&&v>=0)pending[k]=(pending[k]||0)+v;
+ for(const [k,v] of Object.entries(delta))if(k in FeatherTrim.empty&&Number.isSafeInteger(v)&&v>=0)pending[k]=(pending[k]||0)+v;
  if(Number.isInteger(lastHttp)&&lastHttp>=0&&lastHttp<=599)pending.lastHttp=lastHttp;
  if(typeof reason==='string'&&/^[a-z0-9-]{1,40}$/.test(reason))pending.lastReason=reason;
  if(delta.errors){pending.lastErrorHttp=Number.isInteger(lastHttp)?lastHttp:0;pending.lastErrorReason=typeof reason==='string'&&/^[a-z0-9-]{1,40}$/.test(reason)?reason:'network-error';}
@@ -45,7 +45,7 @@ function add(delta,lastHttp,reason,networkError){
 }
 async function clearOverrides(tabId){const rules=await api.declarativeNetRequest.getSessionRules();const ids=rules.filter(r=>tabId===undefined||r.condition.tabIds?.includes(tabId)).map(r=>r.id);if(ids.length)await api.declarativeNetRequest.updateSessionRules({removeRuleIds:ids});}
 async function apply(s){
- const old=await api.declarativeNetRequest.getDynamicRules(),next=Hero.rules(s);
+ const old=await api.declarativeNetRequest.getDynamicRules(),next=FeatherTrim.rules(s);
  const checks=await Promise.all(next.map(r=>api.declarativeNetRequest.isRegexSupported({regex:r.condition.regexFilter,isCaseSensitive:false,requireCapturing:r.action.type==='redirect'&&!!r.action.redirect.regexSubstitution})));
  const bad=checks.findIndex(r=>!r.isSupported);
  if(bad>=0)throw Error(`Rule ${next[bad].id} not supported by the browser (${checks[bad].reason||'reason unavailable'}). Change coverage or update the browser.`);
@@ -56,21 +56,21 @@ api.runtime.onInstalled.addListener(init);api.runtime.onStartup.addListener(init
 api.tabs.onRemoved.addListener(id=>{serial(async()=>{tabDomains.delete(id);await clearOverrides(id);});});
 api.tabs.onUpdated.addListener((id,change)=>{if(change.status==='loading')serial(async()=>{tabDomains.delete(id);await clearOverrides(id);});});
 function isPage(sender){return !!sender.tab&&/^https?:/.test(sender.url||'');}
-async function allow(tabId,url){const u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.href.length>1800)throw Error('Unsupported URL');u.hash='';const regex='^'+Hero.esc(u.href)+'$';const check=await api.declarativeNetRequest.isRegexSupported({regex,isCaseSensitive:true});if(!check.isSupported)throw Error('URL too complex');const rules=await api.declarativeNetRequest.getSessionRules();if(rules.some(r=>r.condition.tabIds?.includes(tabId)&&r.condition.regexFilter===regex))return;let id=100;const used=new Set(rules.map(r=>r.id));while(used.has(id))id++;if(rules.length>=500)throw Error('Too many temporary exceptions: reload the page');await api.declarativeNetRequest.updateSessionRules({addRules:[{id,priority:100,action:{type:'allow'},condition:{tabIds:[tabId],resourceTypes:['image'],regexFilter:regex,isUrlFilterCaseSensitive:true}}]});}
+async function allow(tabId,url){const u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.href.length>1800)throw Error('Unsupported URL');u.hash='';const regex='^'+FeatherTrim.esc(u.href)+'$';const check=await api.declarativeNetRequest.isRegexSupported({regex,isCaseSensitive:true});if(!check.isSupported)throw Error('URL too complex');const rules=await api.declarativeNetRequest.getSessionRules();if(rules.some(r=>r.condition.tabIds?.includes(tabId)&&r.condition.regexFilter===regex))return;let id=100;const used=new Set(rules.map(r=>r.id));while(used.has(id))id++;if(rules.length>=500)throw Error('Too many temporary exceptions: reload the page');await api.declarativeNetRequest.updateSessionRules({addRules:[{id,priority:100,action:{type:'allow'},condition:{tabIds:[tabId],resourceTypes:['image'],regexFilter:regex,isUrlFilterCaseSensitive:true}}]});}
 async function imageTest(s,source){
- const url=Hero.imageRequest(s,source);
- const r=await fetch(url,{headers:{'X-Hero-Token':s.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
+ const url=FeatherTrim.imageRequest(s,source);
+ const r=await fetch(url,{headers:{'X-FeatherTrim-Token':s.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
  if(!r.ok){let msg='';try{const data=await r.json();if(typeof data.error==='string')msg=' · '+data.error.slice(0,200);}catch{}throw Error(`Server HTTP ${r.status}${msg}`);}
- const sizes=Hero.imageSizes(r.headers.get('X-Hero-Original'),r.headers.get('X-Hero-Result'));
+ const sizes=FeatherTrim.imageSizes(r.headers.get('X-FeatherTrim-Original'),r.headers.get('X-FeatherTrim-Result'));
  const mime=(r.headers.get('Content-Type')||'').split(';')[0];
  if(!sizes||!/^image\/(jpeg|png|webp|avif|gif)$/.test(mime))throw Error('Response lacks valid image headers.');
  if(sizes.received>32*1024*1024)throw Error('Response too large for the test.');
  const reader=r.body?.getReader();if(!reader)throw Error('Empty response');let length=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>sizes.received)throw Error('Response size mismatch.');}}finally{await reader.cancel().catch(()=>{});}
  if(length!==sizes.received)throw Error('Response size mismatch.');
- return {...sizes,mime,reason:r.headers.get('X-Hero-Reason')||'—',cache:r.headers.get('X-Hero-Cache')||'—'};
+ return {...sizes,mime,reason:r.headers.get('X-FeatherTrim-Reason')||'—',cache:r.headers.get('X-FeatherTrim-Cache')||'—'};
 }
-async function serverCall(s,op,source){if(!s.server||!s.token)throw Error('Set up the HTTPS server and token first');const url=new URL(s.server);url.searchParams.set('op',op);if(source)url.searchParams.set('url',source);const r=await fetch(url,{headers:{'X-Hero-Token':s.token},method:op==='purge'?'POST':'GET',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error(`Server HTTP ${r.status}`);const text=await r.text();if(text.length>1000000)throw Error('Response too large');return {data:JSON.parse(text),length:new TextEncoder().encode(text).length};}
+async function serverCall(s,op,source){if(!s.server||!s.token)throw Error('Set up the HTTPS server and token first');const url=new URL(s.server);url.searchParams.set('op',op);if(source)url.searchParams.set('url',source);const r=await fetch(url,{headers:{'X-FeatherTrim-Token':s.token},method:op==='purge'?'POST':'GET',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error(`Server HTTP ${r.status}`);const text=await r.text();if(text.length>1000000)throw Error('Response too large');return {data:JSON.parse(text),length:new TextEncoder().encode(text).length};}
 api.runtime.onMessage.addListener((m,sender,reply)=>{
  if(!m||typeof m.type!=='string')return false;
  const page=isPage(sender);const trusted=typeof sender.url==='string'&&sender.url.startsWith(api.runtime.getURL(''));
@@ -80,14 +80,14 @@ api.runtime.onMessage.addListener((m,sender,reply)=>{
   const s=await settings();
   switch(m.type){
    case 'get':return {settings:s,stats:await stats(),domains:domainSummary(m.tabId)};
-   case 'page':{const h=Hero.host(sender.url);return {active:s.enabled&&!Hero.matches(h,s.excluded)&&(!s.only.length||Hero.matches(h,s.only)),mode:s.mode,coverage:s.coverage,cdnDomains:s.cdnDomains,grayDisplay:s.grayDisplay,preserve:s.preserve,click:s.click,proxyHost:Hero.host(s.server),proxyReady:!!(s.server&&s.token),excluded:[...s.excluded,...Hero.localDomains]};}
-   case 'save':{const next=Hero.normalize(m.settings);await apply(next);await clearOverrides();await api.storage.local.set({settings:next});currentSettings=next;return {settings:next};}
-   case 'reset':if(flushTimer!==null)clearTimeout(flushTimer);flushTimer=null;pending={};tabDomains.clear();responseErrors.clear();await api.storage.local.set({stats:{...Hero.empty}});return {};
+   case 'page':{const h=FeatherTrim.host(sender.url);return {active:s.enabled&&!FeatherTrim.matches(h,s.excluded)&&(!s.only.length||FeatherTrim.matches(h,s.only)),mode:s.mode,coverage:s.coverage,cdnDomains:s.cdnDomains,grayDisplay:s.grayDisplay,preserve:s.preserve,click:s.click,proxyHost:FeatherTrim.host(s.server),proxyReady:!!(s.server&&s.token),excluded:[...s.excluded,...FeatherTrim.localDomains]};}
+   case 'save':{const next=FeatherTrim.normalize(m.settings);await apply(next);await clearOverrides();await api.storage.local.set({settings:next});currentSettings=next;return {settings:next};}
+   case 'reset':if(flushTimer!==null)clearTimeout(flushTimer);flushTimer=null;pending={};tabDomains.clear();responseErrors.clear();await api.storage.local.set({stats:{...FeatherTrim.empty}});return {};
    case 'allow':if(!page)throw Error('Page context required');if(!s.enabled) return {};await allow(sender.tab.id,m.url);if(m.fallback===true&&['compress','gray'].includes(s.mode))await add({fallback:1});return {};
    case 'csp':if(page&&s.enabled&&['compress','gray'].includes(s.mode))add({csp:1});return {};
-   case 'image-test':return await imageTest(m.settings?Hero.normalize(m.settings):s,m.url);
-   case 'check':return (await serverCall(m.settings?Hero.normalize(m.settings):s,'check')).data;
-   case 'purge':return (await serverCall(s,'purge')).data;
+   case 'image-test':return await imageTest(m.settings?FeatherTrim.normalize(m.settings):s,m.url);
+   case 'check':return (await serverCall(m.settings?FeatherTrim.normalize(m.settings):s,'check')).data;
+   case 'purge':{if(m.server!==s.server||m.token!==s.token)throw Error('Save and check the server before clearing its cache.');return (await serverCall(s,'purge')).data;}
    case 'reader':{const {data,length}=await serverCall(s,'html',m.url);await add({html:1,htmlOriginal:Number(data.originalBytes)||0,htmlResult:length});return data;}
    default:throw Error('Unknown operation');
   }
@@ -101,14 +101,14 @@ api.webRequest.onBeforeRedirect.addListener(d=>{
 },filter);
 function inScope(s,d){
  if(!s.enabled||!['compress','gray'].includes(s.mode)||!s.server||!s.token||d.tabId<0||d.method&&d.method!=='GET')return false;
- const initiator=Hero.host(d.initiator||d.documentUrl||d.originUrl||'');
- const excluded=[...s.excluded,...Hero.localDomains,Hero.host(s.server)];
- return !Hero.matches(initiator,excluded)&&!Hero.matches(Hero.host(d.url),excluded)&&(!s.only.length||Hero.matches(initiator,s.only));
+ const initiator=FeatherTrim.host(d.initiator||d.documentUrl||d.originUrl||'');
+ const excluded=[...s.excluded,...FeatherTrim.localDomains,FeatherTrim.host(s.server)];
+ return !FeatherTrim.matches(initiator,excluded)&&!FeatherTrim.matches(FeatherTrim.host(d.url),excluded)&&(!s.only.length||FeatherTrim.matches(initiator,s.only));
 }
 api.webRequest.onHeadersReceived.addListener(d=>{
  if(d.statusCode<400)return;
  serial(async()=>{if(!isProxy(await settings(),d.url))return;
-  const reason=(d.responseHeaders||[]).find(h=>h.name.toLowerCase()==='x-hero-error')?.value;
+  const reason=(d.responseHeaders||[]).find(h=>h.name.toLowerCase()==='x-feathertrim-error')?.value;
   if(responseErrors.size>=256)responseErrors.delete(responseErrors.keys().next().value);
   responseErrors.set(d.requestId,{status:d.statusCode,reason});
  });
@@ -119,7 +119,7 @@ api.webRequest.onCompleted.addListener(d=>{
   const observedError=responseErrors.get(d.requestId);responseErrors.delete(d.requestId);
   if(!isProxy(s,d.url)){
     if(inScope(s,d)){
-      const decision=Hero.imageDecision(d.url,s.coverage,s.cdnDomains);
+      const decision=FeatherTrim.imageDecision(d.url,s.coverage,s.cdnDomains);
       add({[decision.scope?'direct':'skipped']:1,...(d.fromCache?{originalCache:1}:{})});
       recordDomain(d.tabId,d.url,decision.scope?'direct':decision.reason);
     }
@@ -130,9 +130,9 @@ api.webRequest.onCompleted.addListener(d=>{
   if(d.statusCode!==200&&d.statusCode!==304){record(/^((upstream-)?http-[1-5][0-9]{2})$/.test(failure)?'error-'+failure:'errors');add({errors:1,...(d.statusCode===429?{rateLimited:1}:{}),...(d.statusCode===413?{tooLarge:1}:{})},d.statusCode,failure);return;}
   if(d.fromCache||d.statusCode===304){record('cached');add({cached:1},d.statusCode);return;}
   const headers=Object.fromEntries((d.responseHeaders||[]).map(h=>[h.name.toLowerCase(),h.value]));
-  const sizes=Hero.imageSizes(headers['x-hero-original'],headers['x-hero-result']);
+  const sizes=FeatherTrim.imageSizes(headers['x-feathertrim-original'],headers['x-feathertrim-result']);
   if(!sizes){record('missingHeaders');add({missingHeaders:1},d.statusCode);return;}
-  const reason=headers['x-hero-reason'];
+  const reason=headers['x-feathertrim-reason'];
   record(sizes.compressed?'compressed':'unchanged');
   add({...sizes,...(sizes.unchanged&&reason&&reason!=='no-gain'?{unchangedFormat:1}:{})},d.statusCode,reason);
  });

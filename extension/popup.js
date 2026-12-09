@@ -10,17 +10,17 @@ const hints = {
 };
 function showStats(s) {
   const saved = Math.max(0, s.original-s.received), pct = s.original ? 100*saved/s.original : 0;
-  $('saved').textContent = Hero.bytes(saved);
+  $('saved').textContent = FeatherTrim.bytes(saved);
   $('percent').textContent = Math.round(pct)+'%';
   $('bar').style.width = pct+'%';
-  $('traffic').textContent = `${Hero.bytes(s.original)} original · ${Hero.bytes(s.received)} received`;
+  $('traffic').textContent = `${FeatherTrim.bytes(s.original)} original · ${FeatherTrim.bytes(s.received)} received`;
   for (const k of ['compressed','blocked']) $(k).textContent = s[k].toLocaleString('en-US');
   const entries = [['Redirect attempts',s.attempted],['Excluded by policy',s.skipped],['Direct originals (incl. fallbacks)',s.direct],['Cached originals',s.originalCache],['Unchanged',s.unchanged],['Unchanged: limits/format*',s.unchangedFormat],['Browser proxy cache',s.cached],['Proxy errors',s.errors],['Rate limit (429)',s.rateLimited],['Input too large (413)',s.tooLarge],['CSP violations observed',s.csp],['Missing headers',s.missingHeaders],['Fallback attempts',s.fallback],['Last HTTP',s.lastHttp||'—'],['Last PHP result',s.lastReason||'—'],['Last HTTP error',s.lastErrorHttp||'—'],['Last error reason',s.lastErrorReason||'—'],['Last network error',s.lastNetworkError||'—']];
   $('imageStats').replaceChildren(...entries.flatMap(([label,value]) => {
     const dt=document.createElement('dt'), dd=document.createElement('dd');
     dt.textContent=label; dd.textContent=String(value); return [dt,dd];
   }));
-  $('htmlStats').textContent = `HTML Lite: ${s.html} pages · ${Hero.bytes(s.htmlOriginal)} source → ${Hero.bytes(s.htmlResult)} JSON before gzip. Diagnostic counters overlap. *Includes unchanged images with unknown reasons.`;
+  $('htmlStats').textContent = `HTML Lite: ${s.html} pages · ${FeatherTrim.bytes(s.htmlOriginal)} source → ${FeatherTrim.bytes(s.htmlResult)} JSON before gzip. Diagnostic counters overlap. *Includes unchanged images with unknown reasons.`;
 }
 function showDomains(domains=[]){
   const rows=domains.map(({host,reasons,total})=>{
@@ -28,7 +28,7 @@ function showDomains(domains=[]){
     const name=document.createElement('strong'),count=document.createElement('span');
     name.textContent=host;count.textContent=String(total);row.append(name,count);
     const detail=document.createElement('small');
-    detail.textContent=Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([reason,n])=>`${Hero.reasonLabel(reason)}: ${n}`).join(' · ');
+    detail.textContent=Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([reason,n])=>`${FeatherTrim.reasonLabel(reason)}: ${n}`).join(' · ');
     item.append(row,detail);return item;
   });
   if(!rows.length){const item=document.createElement('li');item.textContent='No events in memory';rows.push(item);}
@@ -39,15 +39,17 @@ function render() {
     const el=$(k); if(el.type==='checkbox') el.checked=state[k]; else el.value=state[k];
   }
   // The profile remains available in block mode so that changing from Extreme is straightforward.
+  $('enabledLabel').textContent=state.enabled?'On':'Off';
   $('coverageArea').hidden=!compression(); $('grayArea').hidden=state.mode!=='gray'; $('blockArea').hidden=state.mode!=='block';
   $('coverageHint').textContent=hints[state.coverage]+(state.coverage==='public'&&!state.cdnDomains.length?' No CDNs configured: add them in Settings.':'');
-  const h=Hero.host(tab?.url), web=/^https?:/.test(tab?.url||'');
-  $('excluded').disabled=!Hero.domain(h); $('excluded').checked=Hero.matches(h,state.excluded);
+  const h=FeatherTrim.host(tab?.url), web=/^https?:/.test(tab?.url||'');
+  $('excluded').disabled=!FeatherTrim.domain(h); $('excluded').checked=FeatherTrim.matches(h,state.excluded);
   $('reader').disabled=!state.server||!state.token||!web; $('reload').disabled=!web; $('restoreAll').disabled=!web||!state.enabled;
   if(state.enabled&&compression()&&(!state.server||!state.token))status('Set up your server to compress images.');
-  else if(Hero.matches(h,state.excluded)||h&&h===Hero.host(state.server))status('Data saving excluded on this site.');
-  else if(state.only.length&&!Hero.matches(h,state.only))status('Site not on the allowlist.');
-  else status(state.enabled?'Rules active · reload to apply.':'Data saving paused.');
+  else if(FeatherTrim.matches(h,state.excluded)||h&&h===FeatherTrim.host(state.server))status('Data saving excluded on this site.');
+  else if(state.only.length&&!FeatherTrim.matches(h,state.only))status('Site not on the allowlist.');
+  else if(state.enabled&&compression()&&state.coverage==='public'&&!state.cdnDomains.length)status('No public CDNs configured. Using Extended.');
+  else status(state.enabled?'Active · reload to apply.':'Paused.');
 }
 async function save(key) {
   if(busy){render();return;}
@@ -55,7 +57,7 @@ async function save(key) {
   try {
     const next={...state};
     if(key==='excluded'){
-      const h=Hero.host(tab?.url);
+      const h=FeatherTrim.host(tab?.url);
       next.excluded=$('excluded').checked?[...state.excluded,h]:state.excluded.filter(x=>!(h===x||h.endsWith('.'+x)));
     } else next[key]=$(key).type==='checkbox'?$(key).checked:$(key).value;
     if(key==='coverage'&&next.coverage==='public'&&state.coverage!=='public'&&!confirm('Allow broader queries on configured CDNs? Use public image domains only.')){render();return;}
@@ -75,11 +77,11 @@ async function init(){
   $('domainDetails').addEventListener('toggle',()=>{if($('domainDetails').open)void refreshDomains().catch(e=>status(e.message,true));});
   $('refreshDomains').addEventListener('click',()=>run($('refreshDomains'),refreshDomains));
   for(const k of controls)$(k).addEventListener('change',()=>save(k));
-  $('reset').addEventListener('click',()=>{if(confirm('Reset counters? Cache and settings will be kept.'))run($('reset'),async()=>{await call('reset');showStats(Hero.empty);showDomains();});});
+  $('reset').addEventListener('click',()=>{if(confirm('Reset counters? Cache and settings will be kept.'))run($('reset'),async()=>{await call('reset');showStats(FeatherTrim.empty);showDomains();});});
   $('restoreAll').addEventListener('click',()=>run($('restoreAll'),async()=>{await api.tabs.sendMessage(tab.id,{type:'restore-all'});status('Restore requested in reachable pages and frames.');}));
   $('reload').addEventListener('click',()=>run($('reload'),async()=>{await api.tabs.reload(tab.id);window.close();}));
   $('options').addEventListener('click',()=>api.runtime.openOptionsPage());
   $('reader').addEventListener('click',()=>api.tabs.create({url:api.runtime.getURL('reader.html')+'#'+encodeURIComponent(tab.url)}));
-  api.storage.onChanged.addListener((c,area)=>{if(area==='local'&&c.stats)showStats({...Hero.empty,...c.stats.newValue});});
+  api.storage.onChanged.addListener((c,area)=>{if(area==='local'&&c.stats)showStats({...FeatherTrim.empty,...c.stats.newValue});});
 }
 init().catch(e=>status(e.message,true));

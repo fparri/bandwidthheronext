@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
-final class HeroError extends RuntimeException { public function __construct(public readonly int $status, string $message, public readonly string $reason='') { parent::__construct($message); } }
-function fail(int $code, string $message, string $reason=''): never { throw new HeroError($code,$message,$reason); }
+final class FeatherTrimError extends RuntimeException { public function __construct(public readonly int $status, string $message, public readonly string $reason='') { parent::__construct($message); } }
+function fail(int $code, string $message, string $reason=''): never { throw new FeatherTrimError($code,$message,$reason); }
 function publicIp(string $ip): bool {
     // Do not allow mapped IPv4, scoped IPv6, transition ranges, or non-global addresses.
     if (str_contains($ip,':') && (!preg_match('/^[23][0-9a-f]{0,3}:/i',$ip) || str_starts_with(strtolower($ip),'2002:') || str_starts_with(strtolower($ip),'2001:0:'))) return false;
@@ -63,8 +63,8 @@ function validateImageUrl(string $url,array $p,string $scope): void {
 function imageParameters(string $query): array {
     // The source is an opaque raw tail. Never read q/side/gray from $_GET:
     // an origin URL may legitimately contain its own q or other parameters.
-    if(!preg_match('~^op=image&q=([0-9]{1,2})&side=([0-9]{1,4})&gray=([01])&(?:scope=(standard|extended|public)&)?src=(https?://[^#]+)$~D',$query,$m))fail(400,'Invalid image request');
-    $q=(int)$m[1];$side=(int)$m[2];$gray=$m[3]==='1';$scope=$m[4]?:'standard';$url=$m[5];
+    if(!preg_match('~^op=image&q=([0-9]{1,2})&side=([0-9]{1,4})&gray=([01])&scope=(standard|extended|public)&src=(https?://[^#]+)$~D',$query,$m))fail(400,'Invalid image request');
+    $q=(int)$m[1];$side=(int)$m[2];$gray=$m[3]==='1';$scope=$m[4];$url=$m[5];
     if($q<10||$q>95||$side>4096)fail(400,'Invalid parameter');
     validateUrl($url,$scope);return [$url,$q,$side,$gray,$scope];
 }
@@ -110,7 +110,7 @@ function redirectTarget(string $base,string $location): string {
     $segments=[];foreach(explode('/',$parts['path']??'/') as $segment){if($segment==='.')continue;if($segment==='..'){if(count($segments)>1)array_pop($segments);continue;}$segments[]=$segment;}
     return $parts['scheme'].'://'.$parts['host'].implode('/',$segments).(isset($parts['query'])?'?'.$parts['query']:'');
 }
-function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.4.1'): array {
+function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.5.0'): array {
     if(!extension_loaded('curl'))fail(503,'cURL unavailable');
     for($hop=0;$hop<=2;$hop++) {
         [$p,$host]=validateUrl($url,$imageScope);$ip=resolvedIp($host);$port=$p['scheme']==='https'?443:80;

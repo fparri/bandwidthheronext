@@ -27,8 +27,8 @@ jobs:
           url=$(python3 -c 'import json,sys; print(next(x["url"] for x in json.load(open(sys.argv[1]))["channels"]["Stable"]["downloads"]["chrome"] if x["platform"]=="linux64"))' "$RUNNER_TEMP/chrome.json")
           case "$url" in https://storage.googleapis.com/chrome-for-testing-public/*/linux64/chrome-linux64.zip) ;; *) echo "Unexpected download URL"; exit 1;; esac
           curl --fail --silent --show-error --location --retry 2 "$url" -o "$RUNNER_TEMP/chrome.zip"
-          unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP/hero-browser"
-          echo "CHROMIUM=$RUNNER_TEMP/hero-browser/chrome-linux64/chrome" >> "$GITHUB_ENV"
+          unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP/feathertrim-browser"
+          echo "CHROMIUM=$RUNNER_TEMP/feathertrim-browser/chrome-linux64/chrome" >> "$GITHUB_ENV"
       - name: Real browser DNR, layout and popup tests
         env:
           RULES_ONLY: ${{ inputs.rules_only }}

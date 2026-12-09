@@ -1,13 +1,14 @@
 <?php
 declare(strict_types=1);
-// Copia come config.php. Genera un token personale (64 caratteri hex).
-$token = 'INSERISCI_TOKEN_CASUALE_DI_64_CARATTERI_ESADECIMALI';
+// Copy to config.php and generate a personal token (64 hex characters).
+$token = 'REPLACE_WITH_64_RANDOM_HEX_CHARACTERS';
 return [
     'token' => $token,
-    // Facoltativo: contatto pubblico per l'User-Agent, richiesto da alcuni servizi (Wikimedia).
+    // Optional public contact for the User-Agent (required by some origins).
     'user_agent_contact' => '',
-    // Percorso assoluto privato, NON dentro la document root. Default: temp di sistema.
-    'cache_dir' => sys_get_temp_dir() . '/hero-next-' . hash('sha256', __DIR__ . $token),
+    // Use an absolute private directory OUTSIDE all web roots. Default: system temp.
+    // Example: /home/your-account/feathertrim-cache (not public_html).
+    'cache_dir' => sys_get_temp_dir() . '/feathertrim-' . hash('sha256', __DIR__ . $token),
     'ttl' => 7 * 86400,
     'max_cache' => 250 * 1024 * 1024,
     'gc_interval' => 900,

@@ -17,7 +17,7 @@ for target in ('chromium','firefox'):
     m=json.loads(json.dumps(base))
     if target=='firefox':
         m['background']={'scripts':['core.js','background.js']};m.pop('minimum_chrome_version',None)
-        m['browser_specific_settings']={'gecko':{'id':'bandwidth-hero-next@local.example','strict_min_version':'140.0','data_collection_permissions':{'required':['websiteContent','browsingActivity']}}}
+        m['browser_specific_settings']={'gecko':{'id':'feathertrim@local.example','strict_min_version':'140.0','data_collection_permissions':{'required':['websiteContent','browsingActivity']}}}
     files['manifest.json']=(json.dumps(m,indent=2)+'\n').encode();files.update({n:(ROOT/n).read_bytes() for n in ('LICENSE','LICENSE-MIT','NOTICE.md')})
     archive(f'feathertrim-{target}.zip',files)
 server={p.relative_to(ROOT/'server').as_posix():p.read_bytes() for p in (ROOT/'server').rglob('*') if p.is_file() and p.name!='config.php'}

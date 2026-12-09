@@ -1,11 +1,17 @@
 # Changelog
 
+## 0.5.0 — Clean identity & cache dashboard (beta)
+- Exclusive FeatherTrim identifiers, API 9 headers, explicit scope, new Gecko ID; removed old protocol and settings aliases. Fresh installation may require manual settings import.
+- User-focused English README and private cache setup guide. Authenticated on-demand cache path, bytes, file count and expiry diagnostics.
+- Compact English popup, native SVG icons, progressive disclosure and cache capacity indicator. Compression and interception policy unchanged.
+- Legal attribution retained only in NOTICE and license files. No runtime libraries.
+
 ## 0.4.1 — FeatherTrim / Naming (beta)
-- Renamed WebFeather to FeatherTrim at the user’s request following preliminary name screening; formal trademark clearance remains open.
+- Adopted FeatherTrim at the user’s request following preliminary name screening; formal trademark clearance remains open.
 - English UI, feather icon, green palette, GPL-3.0-or-later and upstream MIT attribution retained.
 - Manifest, display strings, User-Agent, exported settings filename and CI artifacts updated; API 8, cache v3, permissions, Gecko ID and storage unchanged. No compression changes.
 
-## 0.4.0 — WebFeather / Browse lighter (beta)
+## 0.4.0 — Browse lighter (beta)
 - New name and original feather icon, English UI and backend messages, refreshed green theme.
 - GPL-3.0-or-later distribution, upstream MIT notice and attribution preserved in all archives.
 - API 8, cache v3, Gecko ID, storage, permissions and interception policy unchanged.
@@ -13,13 +19,13 @@
 
 ## 0.3.1 — Coverage Streamlining (beta)
 - Rimossa Avanzata da popup, impostazioni, DNR e backend; API 8 rifiuta lo scope eliminato.
-- Migrazione a Estesa senza estensione implicita del consenso; `advancedDomains` migrato a `cdnDomains`. Configurazioni CDN pubbliche già autorizzate preservate.
+- Migrazione a Estesa senza estensione implicita del consenso; lista CDN migrata. Configurazioni CDN pubbliche già autorizzate preservate.
 - Regole delle tre modalità attuali invariate; regressioni, test migrazione e Master Prompt aggiornati. Cache v3 e identità invariate.
 
 ## 0.3.0 — Public CDN Opt-in (beta)
-- Modalità CDN pubbliche esplicita: query strutturate e valori opachi su host autorizzati, guardie sensibili e delimitatori non ambigui, URL invariato. Nessuna modifica automatica del consenso. Estesa e precedente Avanzata conservate; quest’ultima nascosta se non in uso, trie legacy generato solo se necessario.
+- Modalità CDN pubbliche esplicita: query strutturate e valori opachi su host autorizzati, guardie sensibili e delimitatori non ambigui, URL invariato. Nessuna modifica automatica del consenso. Estesa e precedente Avanzata conservate; quest’ultima nascosta se non in uso, trie precedente generato solo se necessario.
 - 123 regole nella nuova modalità con un host autorizzato rispetto alle 167 della vecchia Avanzata (118 Estesa).
-- API 7, scope `public`, passaggio a Estesa sui redirect a host differente, header `X-Hero-Error`, diagnosi origine HTTP distinta dal problema di rete/ORB. User-Agent aggiornato e contatto pubblico facoltativo. Cache v3 invariata.
+- API 7, scope `public`, passaggio a Estesa sui redirect a host differente, header `error-reason header`, diagnosi origine HTTP distinta dal problema di rete/ORB. User-Agent aggiornato e contatto pubblico facoltativo. Cache v3 invariata.
 - 88 nuovi casi di parità e regressione, test HTTP e fixture CDP per opt-in, esclusioni e fallback su JSON HTTP 502; collaudo nativo e GD/cURL/DOM reale ancora aperti. Master consolidato.
 
 ## 0.2.2 — Public Media Provenance (beta)

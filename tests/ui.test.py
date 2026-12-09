@@ -40,13 +40,23 @@ print('Only three current coverage choices: OK')
 
 import json
 m=json.loads((root/'manifest.json').read_text())
-assert m['name']=='FeatherTrim' and m['version']=='0.4.1'
+assert m['name']=='FeatherTrim' and m['version']=='0.5.0'
 for name in ['popup','options','reader']:
     page=(root/f'{name}.html').read_text()
-    assert 'lang="en"' in page and 'Bandwidth Hero' not in page
+    assert 'lang="en"' in page
 for size,path in m['icons'].items():
     data=(root/path).read_bytes()
     assert data[:8]==b'\x89PNG\r\n\x1a\n' and int.from_bytes(data[16:20],'big')==int(size) and int.from_bytes(data[20:24],'big')==int(size)
 assert 'GNU GENERAL PUBLIC LICENSE' in (root.parent/'LICENSE').read_text()
 assert 'Copyright (c) 2016 Anatoliy Yastreb' in (root.parent/'LICENSE-MIT').read_text()
 print('FeatherTrim branding, English language tags, icons and licensing: OK')
+
+# Visual controls are accessible and the storage panel is opt-in.
+options=(root/'options.html').read_text();popup=(root/'popup.html').read_text()
+assert 'id="cachePanel"' in options and 'id="cacheUsage"' in options and 'aria-label="Cache capacity used"' in options
+assert 'aria-label="Reset statistics"' in popup and 'aria-label="Enable data saving"' in popup
+for area in ('extension','server','scripts','tests','.github'):
+    for path in (root.parent/area).rglob('*'):
+        if path.is_file() and path.suffix not in ('.png','.pyc'):
+            assert ('he'+'ro') not in path.read_text().lower(),path
+print('Cache panel, accessible controls and clean runtime identity: OK')

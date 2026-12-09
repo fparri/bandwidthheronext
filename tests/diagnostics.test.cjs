@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const handlers={};
 const on=name=>({addListener:fn=>{handlers[name]=fn;}});
-const db={settings:{coverage:'advanced',advancedDomains:['cdn.example.com'],enabled:true,mode:'compress',server:'https://example.com/hero/index.php',token:'a'.repeat(64)}};
+const db={settings:{coverage:'extended',cdnDomains:['cdn.example.com'],enabled:true,mode:'compress',server:'https://example.com/feathertrim/index.php',token:'a'.repeat(64)}};
 const chrome={runtime:{getURL:p=>'chrome-extension://test/'+p,onInstalled:on('installed'),onStartup:on('startup'),onMessage:on('message')},tabs:{onRemoved:on('removed'),onUpdated:on('updated')},webRequest:{onBeforeRedirect:on('redirect'),onHeadersReceived:on('headers'),onCompleted:on('completed'),onErrorOccurred:on('error')},storage:{local:{get:async k=>({[k]:db[k]}),set:async o=>Object.assign(db,o)}}};
 let dynamicRules=[], sessionRules=[], rejectRegex=false;
 chrome.declarativeNetRequest={
@@ -16,22 +16,23 @@ chrome.declarativeNetRequest={
  updateSessionRules:async({removeRuleIds})=>{sessionRules=sessionRules.filter(r=>!removeRuleIds.includes(r.id));}
 };
 chrome.action={setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}};
-let response=new Response(new Uint8Array(100),{headers:{'X-Hero-Original':'1000','X-Hero-Result':'100','Content-Type':'image/webp','X-Hero-Cache':'MISS'}});
+let response=new Response(new Uint8Array(100),{headers:{'X-FeatherTrim-Original':'1000','X-FeatherTrim-Result':'100','Content-Type':'image/webp','X-FeatherTrim-Cache':'MISS'}});
 let lastFetch;
 const ctx=vm.createContext({chrome,console,URL,AbortSignal,TextEncoder,setTimeout,clearTimeout,fetch:async(url,opts)=>{lastFetch={url,opts};return response;}});
 for(const f of ['core.js','background.js'])vm.runInContext(fs.readFileSync('extension/'+f,'utf8'),ctx);
 const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension://test/options.html'},resolve));
 (async()=>{
- dynamicRules=[{id:40,action:{type:'redirect',redirect:{regexSubstitution:'legacy'}}}];
- await handlers.installed();assert.equal(db.settings.coverage,'extended');assert.equal(db.settings.cdnDomains[0],'cdn.example.com');assert(!Object.hasOwn(db.settings,'advancedDomains'));assert(dynamicRules.length>1);assert(!dynamicRules.some(r=>r.id===40));
+ dynamicRules=[{id:40,action:{type:'redirect',redirect:{regexSubstitution:'obsolete-rule'}}}];
+ await handlers.installed();assert.equal(db.settings.coverage,'extended');assert.equal(db.settings.cdnDomains[0],'cdn.example.com');assert(dynamicRules.length>1);assert(!dynamicRules.some(r=>r.id===40));
+ const before=lastFetch;let denied=await message({type:'purge',server:'https://other.example.net/index.php',token:db.settings.token});assert.equal(denied.ok,false);assert.equal(lastFetch,before);
  const url='https://cdn.example.net/photo.jpg';
- let r=await message({type:'image-test',url});assert.equal(r.ok,true);assert.equal(r.original,1000);assert.equal(r.received,100);assert.equal(r.mime,'image/webp');assert.equal(lastFetch.opts.credentials,'omit');assert.equal(lastFetch.opts.redirect,'error');assert.equal(lastFetch.opts.headers['X-Hero-Token'],'a'.repeat(64));assert.equal(db.stats,undefined);
+ let r=await message({type:'image-test',url});assert.equal(r.ok,true);assert.equal(r.original,1000);assert.equal(r.received,100);assert.equal(r.mime,'image/webp');assert.equal(lastFetch.opts.credentials,'omit');assert.equal(lastFetch.opts.redirect,'error');assert.equal(lastFetch.opts.headers['X-FeatherTrim-Token'],'a'.repeat(64));assert.equal(db.stats,undefined);
  response=new Response(JSON.stringify({error:'Origin unavailable'}),{status:502});r=await message({type:'image-test',url});assert.equal(r.ok,false);assert.match(r.error,/HTTP 502/);
- response=new Response(new Uint8Array(101),{headers:{'X-Hero-Original':'1000','X-Hero-Result':'100','Content-Type':'image/webp'}});r=await message({type:'image-test',url});assert.equal(r.ok,false);assert.match(r.error,/size mismatch/);
+ response=new Response(new Uint8Array(101),{headers:{'X-FeatherTrim-Original':'1000','X-FeatherTrim-Result':'100','Content-Type':'image/webp'}});r=await message({type:'image-test',url});assert.equal(r.ok,false);assert.match(r.error,/size mismatch/);
  const proxy=lastFetch.url;
  handlers.redirect({redirectUrl:proxy});
- handlers.completed({url:proxy,statusCode:200,responseHeaders:[{name:'X-Hero-Original',value:'1000'},{name:'X-Hero-Result',value:'100'}]});
- handlers.completed({url:proxy,statusCode:200,responseHeaders:[{name:'X-Hero-Original',value:'100'},{name:'X-Hero-Result',value:'100'}]});
+ handlers.completed({url:proxy,statusCode:200,responseHeaders:[{name:'X-FeatherTrim-Original',value:'1000'},{name:'X-FeatherTrim-Result',value:'100'}]});
+ handlers.completed({url:proxy,statusCode:200,responseHeaders:[{name:'X-FeatherTrim-Original',value:'100'},{name:'X-FeatherTrim-Result',value:'100'}]});
  handlers.completed({url:proxy,statusCode:200,fromCache:true});
  handlers.completed({url:proxy,statusCode:401});
  handlers.completed({url:proxy,statusCode:200});
@@ -41,9 +42,9 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
  handlers.completed({url:proxy,statusCode:429});
  handlers.completed({url:proxy,statusCode:413});
  r=await message({type:'get',tabId:1});assert.equal(r.domains.length,1);assert.equal(r.domains[0].host,'other.example.net');assert.equal(r.domains[0].reasons.direct,1);assert.equal(r.domains[0].reasons['query-policy'],1);assert(!JSON.stringify(r.domains).includes('token=abc'));assert.equal(r.stats.attempted,1);assert.equal(r.stats.original,1100);assert.equal(r.stats.received,200);assert.equal(r.stats.compressed,1);assert.equal(r.stats.unchanged,1);assert.equal(r.stats.cached,1);assert.equal(r.stats.errors,4);assert.equal(r.stats.rateLimited,1);assert.equal(r.stats.tooLarge,1);assert.equal(r.stats.direct,1);assert.equal(r.stats.skipped,1);assert.equal(r.stats.missingHeaders,1);
- handlers.headers({requestId:'orb',url:proxy,statusCode:502,responseHeaders:[{name:'X-Hero-Error',value:'upstream-http-403'}]});
+ handlers.headers({requestId:'orb',url:proxy,statusCode:502,responseHeaders:[{name:'X-FeatherTrim-Error',value:'upstream-http-403'}]});
  handlers.error({requestId:'orb',url:proxy,error:'net::ERR_BLOCKED_BY_ORB'});
- handlers.completed({requestId:'success',url:proxy,statusCode:200,responseHeaders:[{name:'X-Hero-Original',value:'1000'},{name:'X-Hero-Result',value:'100'},{name:'X-Hero-Reason',value:'compressed'}]});
+ handlers.completed({requestId:'success',url:proxy,statusCode:200,responseHeaders:[{name:'X-FeatherTrim-Original',value:'1000'},{name:'X-FeatherTrim-Result',value:'100'},{name:'X-FeatherTrim-Reason',value:'compressed'}]});
  r=await message({type:'get'});assert.equal(r.stats.lastHttp,200);assert.equal(r.stats.lastErrorHttp,502);assert.equal(r.stats.lastErrorReason,'upstream-http-403');assert.equal(r.stats.lastNetworkError,'net::ERR_BLOCKED_BY_ORB');assert.equal(r.stats.errors,5);
  await message({type:'reset'});r=await message({type:'get',tabId:1});assert.equal(r.domains.length,0);assert.equal(r.stats.attempted,0);assert.equal(r.stats.original,0);assert.equal(r.stats.errors,0);
  const baseline={...db.settings};

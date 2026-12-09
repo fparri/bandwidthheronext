@@ -1,6 +1,6 @@
-/* Native WebExtensions helpers. MIT; see LICENSE. */
+/* Native WebExtensions helpers. GPL-3.0-or-later; see LICENSE. */
 'use strict';
-const Hero = (() => {
+const FeatherTrim = (() => {
   const defaults = {enabled:false, mode:'compress', profile:'balanced', quality:65, maxSide:1920, preserve:true, click:true, media:false, fonts:false, server:'', token:'', excluded:[], only:[], coverage:'extended', cdnDomains:[], grayDisplay:true};
   const profiles = {light:[85,2560], balanced:[65,1920], saving:[45,1280], extreme:[25,800]};
   const empty = {original:0, received:0, compressed:0, unchanged:0, blocked:0, html:0, htmlOriginal:0, htmlResult:0, attempted:0, errors:0, cached:0, fallback:0, missingHeaders:0, skipped:0, direct:0, originalCache:0, rateLimited:0, tooLarge:0, unchangedFormat:0, csp:0, lastHttp:0, lastNetworkError:'',lastReason:'',lastErrorHttp:0,lastErrorReason:''};
@@ -17,7 +17,7 @@ const Hero = (() => {
     s.profile=Object.hasOwn(profiles,s.profile)||s.profile==='custom'?s.profile:'balanced';
     [s.quality,s.maxSide]=s.profile==='custom'?[integer(s.quality,10,95,65),integer(s.maxSide,0,4096,1920)]:profiles[s.profile];
     s.server=endpoint(s.server); s.token=/^[a-f0-9]{64}$/i.test(s.token)?s.token:'';
-    s.excluded=list(s.excluded); s.only=list(s.only); s.cdnDomains=list(x.cdnDomains??x.advancedDomains); s.coverage=['standard','extended','public'].includes(s.coverage)?s.coverage:'extended'; return Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]));
+    s.excluded=list(s.excluded); s.only=list(s.only); s.cdnDomains=list(x.cdnDomains); s.coverage=['standard','extended','public'].includes(s.coverage)?s.coverage:'extended'; return Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]));
   }
   const esc = s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   // DNR treats every network image as a candidate. The policy is a small
@@ -64,7 +64,7 @@ const Hero = (() => {
       '^[^?]*'+sep+reserved+'(?:'+sep+'|[?]|$)',
       '^[^?]+(?:token|signature|session|auth|password|credential|secret|jwt|sig|key)=',
       '^[^?]*@',
-      // Embedded authorities are never dereferenced by Hero. Reject obvious
+      // Embedded authorities are never dereferenced by FeatherTrim. Reject obvious
       // local/IP/port forms and userinfo as an additional privacy guard.
       '^https?://[^/]+/[^?]*'+nested+'(?:[0-9][0-9.]*|[a-z0-9-]+)(?:'+sep+'|[?]|$)',
       ...[localDomains.slice(0,4),localDomains.slice(4)].map(ds=>'^https?://[^/]+/[^?]*'+nested+'[a-z0-9.-]+\\.(?:'+ds.join('|')+')(?:'+sep+'|[?]|$)'),
@@ -172,7 +172,7 @@ const Hero = (() => {
         guards([keyMarker+'(?:'+formatFlags.join('|')+')=']);
         guards(commonKeyGuards);
       }
-      out.push({id:3,priority:20,action:{type:'modifyHeaders',requestHeaders:[{header:'X-Hero-Token',operation:'set',value:s.token},{header:'Cookie',operation:'remove'},{header:'Referer',operation:'remove'},{header:'Authorization',operation:'remove'}]},condition:{regexFilter:`^${esc(s.server)}\\?op=image&`,resourceTypes:['image'],...(s.only.length?{initiatorDomains:s.only}:{}),excludedInitiatorDomains:excluded,requestMethods:['get']}});
+      out.push({id:3,priority:20,action:{type:'modifyHeaders',requestHeaders:[{header:'X-FeatherTrim-Token',operation:'set',value:s.token},{header:'Cookie',operation:'remove'},{header:'Referer',operation:'remove'},{header:'Authorization',operation:'remove'}]},condition:{regexFilter:`^${esc(s.server)}\\?op=image&`,resourceTypes:['image'],...(s.only.length?{initiatorDomains:s.only}:{}),excludedInitiatorDomains:excluded,requestMethods:['get']}});
     }
     if(s.media||s.fonts)out.push({id:4,priority:10,action:{type:'block'},condition:{...base,regexFilter:httpRegex,resourceTypes:[...(s.media?['media']:[]),...(s.fonts?['font']:[])]}});
     return out;
@@ -180,4 +180,4 @@ const Hero = (() => {
   const bytes=n=>{let i=0;n=Math.max(0,Number(n)||0);while(n>=1000&&i<4){n/=1000;i++;}return `${new Intl.NumberFormat('en-US',{maximumFractionDigits:i?1:0}).format(n)} ${['B','KB','MB','GB','TB'][i]}`;};
   return {defaults,profiles,empty,host,domain,list,matches,normalize,rules,esc,bytes,endpoint,imageRequest,imageScope,imageDecision,reasonLabel,imageSizes,commonKeys,publicWords,localDomains};
 })();
-if(typeof module!=='undefined')module.exports=Hero;
+if(typeof module!=='undefined')module.exports=FeatherTrim;

@@ -112,3 +112,22 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin-top:8px}
 .popup .percent{color:var(--ink)}
 .popup .actions button{font-weight:650}
 .popup .metric{gap:5px;flex-wrap:wrap}
+
+/* Compact native dashboard: visible labels remain paired with decorative icons. */
+.ui-icon{width:17px;height:17px;flex:none;vertical-align:middle}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.popup .switch{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:5px 8px;min-height:32px}
+.popup .iconbutton{display:grid;place-items:center;min-width:32px;min-height:32px;padding:5px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.popup .metric{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:8px}
+.popup .metric .ui-icon{width:21px;height:21px;color:var(--muted)}
+.popup .metric strong{display:block;font-size:19px;line-height:1.15}
+.popup label .ui-icon,.settings h2 .ui-icon{margin-right:5px}
+.popup .actions button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px}
+.popup .actions .ui-icon{width:16px;height:16px}
+.popup .coverage-help{margin:4px 0 7px;font-size:11px}
+.popup .coverage-help summary .ui-icon{width:12px;height:12px;margin-right:3px}
+.settings h2{display:flex;align-items:center;gap:4px}
+.cache-panel{margin-top:16px;padding:14px;background:var(--soft);border:1px solid var(--line);border-radius:9px}
+.cache-panel h3{margin:0;font-size:14px}.cache-size{font-size:20px;letter-spacing:-.03em}
+.cache-panel progress{width:100%;height:10px;accent-color:var(--focus);margin:10px 0 5px}
+.cache-panel code{display:block;overflow-wrap:anywhere;white-space:normal;margin-top:8px;font-size:12px;color:var(--ink)}

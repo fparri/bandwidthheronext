@@ -7,9 +7,9 @@ import {join,resolve} from 'node:path';
 import {createServer} from 'node:http';
 import {createServer as createTLS} from 'node:https';
 import assert from 'node:assert/strict';
-const bin=process.env.CHROMIUM||'chromium';const ext=await realpath(resolve('extension'));const profile=await mkdtemp(join(tmpdir(),'hero-chrome-'));
+const bin=process.env.CHROMIUM||'chromium';const ext=await realpath(resolve('extension'));const profile=await mkdtemp(join(tmpdir(),'feathertrim-chrome-'));
 let requests=0;const fixture=createServer((req,res)=>{if(req.url==='/img.png'){requests++;res.setHeader('Content-Type','image/png');res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64'));}else{res.setHeader('Content-Type','text/html');res.end('<!doctype html><img id="image" src="/img.png" width="240" height="120" alt="test">');}});await new Promise(r=>fixture.listen(0,'127.0.0.1',r));
-const originHost='origin.hero.example.com',proxyHost='proxy.hero.example.net';
+const originHost='origin.feathertrim.example.com',proxyHost='proxy.feathertrim.example.net';
 const token='a'.repeat(64),png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64');
 const origins=[],proxies=[];
 const wikiHost='thumb.wikimedia.org';
@@ -26,10 +26,10 @@ const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res
  res.setHeader('Cache-Control','no-store');
  if(req.headers.host===proxyHost){
   const url=req.url||'';const start=url.indexOf('&src=');
-  proxies.push({source:start<0?'':url.slice(start+5),token:req.headers['x-hero-token'],cookie:req.headers.cookie,referer:req.headers.referer});
-  if(start<0||req.headers['x-hero-token']!==token){res.statusCode=401;res.end();return;}
-  if(url.endsWith(publicFailure)){res.statusCode=502;res.setHeader('Content-Type','application/json');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Hero-Error','upstream-http-403');res.end(JSON.stringify({error:'Origin HTTP 403'}));return;}
-  res.setHeader('Content-Type','image/png');res.setHeader('Cross-Origin-Resource-Policy','cross-origin');res.setHeader('X-Hero-Original','1000');res.setHeader('X-Hero-Result',String(png.length));res.setHeader('X-Hero-Reason','compressed');res.end(png);return;
+  proxies.push({source:start<0?'':url.slice(start+5),token:req.headers['x-feathertrim-token'],cookie:req.headers.cookie,referer:req.headers.referer});
+  if(start<0||req.headers['x-feathertrim-token']!==token){res.statusCode=401;res.end();return;}
+  if(url.endsWith(publicFailure)){res.statusCode=502;res.setHeader('Content-Type','application/json');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-FeatherTrim-Error','upstream-http-403');res.end(JSON.stringify({error:'Origin HTTP 403'}));return;}
+  res.setHeader('Content-Type','image/png');res.setHeader('Cross-Origin-Resource-Policy','cross-origin');res.setHeader('X-FeatherTrim-Original','1000');res.setHeader('X-FeatherTrim-Result',String(png.length));res.setHeader('X-FeatherTrim-Reason','compressed');res.end(png);return;
  }
  if(req.url==='/public-test'){
   const imgs=[...publicAllowed,...publicDenied,publicFailure].map(src=>`<img src="${src}" width="40" height="40">`).join('');
@@ -44,7 +44,7 @@ const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res
  origins.push(req.url);res.setHeader('Content-Type','image/png');res.end(png);
 });
 await new Promise(r=>tls.listen(0,'127.0.0.1',r));
-const child=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--no-proxy-server',`--host-resolver-rules=MAP fixture.hero.example.com 127.0.0.1, MAP ${originHost}:443 127.0.0.1:${tls.address().port}, MAP ${proxyHost}:443 127.0.0.1:${tls.address().port}, MAP ${wikiHost}:443 127.0.0.1:${tls.address().port}`,'--ignore-certificate-errors','--disable-background-networking','--remote-debugging-port=0',`--user-data-dir=${profile}`,`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,'about:blank'],{stdio:'ignore'});
+const child=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--no-proxy-server',`--host-resolver-rules=MAP fixture.feathertrim.example.com 127.0.0.1, MAP ${originHost}:443 127.0.0.1:${tls.address().port}, MAP ${proxyHost}:443 127.0.0.1:${tls.address().port}, MAP ${wikiHost}:443 127.0.0.1:${tls.address().port}`,'--ignore-certificate-errors','--disable-background-networking','--remote-debugging-port=0',`--user-data-dir=${profile}`,`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,'about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn){let e;for(let i=0;i<80;i++){try{const r=await fn();if(r)return r;}catch(err){e=err;}await sleep(150);}throw e||Error('timeout: browser/extension not reachable (check executable and policy)');}
 async function cdp(url){const w=new WebSocket(url);await new Promise((ok,no)=>{w.onopen=ok;w.onerror=no;});let id=0;const pending=new Map();w.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [ok,no]=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result);}};return {send(method,params={}){return new Promise((ok,no)=>{const i=++id;pending.set(i,[ok,no]);w.send(JSON.stringify({id:i,method,params}));});},close(){w.close();}};}
@@ -62,7 +62,7 @@ try {
  const page=await until(async()=>(await targets()).find(x=>x.type==='page'&&x.url==='about:blank'));
  control=await openPage(`chrome-extension://${id}/options.html`);
  await until(async()=>{
-  const actual=await evaluate(control,`globalThis.chrome?.runtime?.getManifest?.()?.name===${JSON.stringify(manifest.name)} && chrome.runtime.id===${JSON.stringify(id)} && chrome.runtime.getManifest().version===${JSON.stringify(manifest.version)} && typeof Hero==='object'`);
+  const actual=await evaluate(control,`globalThis.chrome?.runtime?.getManifest?.()?.name===${JSON.stringify(manifest.name)} && chrome.runtime.id===${JSON.stringify(id)} && chrome.runtime.getManifest().version===${JSON.stringify(manifest.version)} && typeof FeatherTrim==='object'`);
   return actual===true;
  }).catch(e=>{throw Error(`Extension page unavailable (${id}): check installation, policy and browser executable. ${e.message}`);});
  const message=async m=>{
@@ -74,28 +74,24 @@ try {
  // serialized handlers, rather than evaluating private functions in CDP.
  await until(()=>message({type:'get'}));
  const save=async settings=>{
-  const expected=await evaluate(control,`Hero.normalize(${JSON.stringify(settings)})`);
+  const expected=await evaluate(control,`FeatherTrim.normalize(${JSON.stringify(settings)})`);
   const {settings:applied}=await message({type:'save',settings});
   assert.deepEqual(applied,expected,'applied settings');
   const persisted=await message({type:'get'});
   assert.deepEqual(persisted.settings,applied,'saved settings');
-  const rules=await evaluate(control,`(async()=>({actual:(await chrome.declarativeNetRequest.getDynamicRules()).map(r=>r.id).sort((a,b)=>a-b),expected:Hero.rules(${JSON.stringify(applied)}).map(r=>r.id).sort((a,b)=>a-b)}))()`);
+  const rules=await evaluate(control,`(async()=>({actual:(await chrome.declarativeNetRequest.getDynamicRules()).map(r=>r.id).sort((a,b)=>a-b),expected:FeatherTrim.rules(${JSON.stringify(applied)}).map(r=>r.id).sort((a,b)=>a-b)}))()`);
   assert.deepEqual(rules.actual,rules.expected,'installed DNR rules');
   return rules.actual.length;
  };
  const stats=async()=>(await message({type:'get'})).stats;
  // Verify DNR accepts the proxy rules on a real Chromium (no remote requests).
- const proxy={enabled:true,server:'https://example.com/hero/index.php',token:'a'.repeat(64),mode:'compress'};
+ const proxy={enabled:true,server:'https://example.com/feathertrim/index.php',token:'a'.repeat(64),mode:'compress'};
  for(const coverage of ['standard','extended','public']){
   console.log(`Installing ${coverage} rules via extension messaging`);
   const count=await save({...proxy,coverage,cdnDomains:['cdn.example.com']});
   assert(count>1,`${coverage}: proxy rules must be installed`);
  }
-await save({...proxy,coverage:'advanced',advancedDomains:['cdn.example.com']});
-const migrated=(await message({type:'get'})).settings;
-assert.equal(migrated.coverage,'extended');assert.deepEqual(migrated.cdnDomains,['cdn.example.com']);
-assert(!Object.hasOwn(migrated,'advancedDomains'));
-console.log('Real DNR validation: standard, extended, public and legacy migration OK');
+console.log('Real DNR validation: standard, extended and public OK');
 if (!process.argv.includes('--rules-only')) {
 // End-to-end browser network fixture: local HTTPS, mixed public queries,
 // no-extension resources, iframe and CSS background; privacy cases bypass.
@@ -124,7 +120,7 @@ assert(proxies.some(x=>x.source===`https://${originHost}${publicFailure}`),'fail
 await until(async()=>{const s=await stats();return s.errors>=1&&s.fallback>=1;});
 console.log('Public CDN opt-in, actual redirect, sensitive bypass and JSON-error fallback: OK');
 assert.equal(await save({enabled:true,mode:'block',preserve:true,click:true}),1);
-await pg.send('Page.navigate',{url:`http://fixture.hero.example.com:${fixture.address().port}/`});const dims=await until(async()=>{const r=await evaluate(pg,`(()=>{const i=document.querySelector('#image');return i?.complete&&i.naturalWidth?{w:i.width,h:i.height,n:i.naturalWidth,mark:i.getAttribute('data-hero-placeholder')}:null})()`);return r?.mark==='click'?r:null;});assert.deepEqual(dims,{w:240,h:120,n:300,mark:'click'});assert.equal(requests,0,'original should not be downloaded');
+await pg.send('Page.navigate',{url:`http://fixture.feathertrim.example.com:${fixture.address().port}/`});const dims=await until(async()=>{const r=await evaluate(pg,`(()=>{const i=document.querySelector('#image');return i?.complete&&i.naturalWidth?{w:i.width,h:i.height,n:i.naturalWidth,mark:i.getAttribute('data-feathertrim-placeholder')}:null})()`);return r?.mark==='click'?r:null;});assert.deepEqual(dims,{w:240,h:120,n:300,mark:'click'});assert.equal(requests,0,'original should not be downloaded');
 await evaluate(pg,`document.querySelector('#image').click()`);await until(()=>requests===1);await until(async()=>await evaluate(pg,`document.querySelector('#image').naturalWidth===1`));
 const status=await stats();console.log('Real DNR and click restore: OK; redirect counter:',status.blocked);assert(status.blocked>=1,'redirect counter');
 ui=await openPage(`chrome-extension://${id}/popup.html`);await until(async()=>await evaluate(ui,`document.querySelector('#enabled')?.checked===true`));console.log('Popup initialization: OK');

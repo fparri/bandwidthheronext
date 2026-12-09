@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-final class HeroCache {
+final class FeatherTrimCache {
     private string $dir;
     public function __construct(private readonly array $cfg){
         $this->dir=rtrim($cfg['cache_dir'],'/\\');
@@ -40,6 +40,12 @@ final class HeroCache {
     public function put(string $key,array $value): void {$this->locked(function()use($key,$value){
         $bytes=json_encode(['mime'=>$value['mime'],'original'=>$value['original'],'reason'=>$value['reason']??'unchanged'])."\n".$value['data'];if(strlen($bytes)>$this->cfg['max_cache'])return;
         $tmp=tempnam($this->dir,'.tmp-');if(!$tmp)return;try{if(file_put_contents($tmp,$bytes)===strlen($bytes)){chmod($tmp,0600);rename($tmp,$this->path($key));}}finally{if(is_file($tmp))@unlink($tmp);}$this->cleanup(true,$this->path($key));
+    });}
+    // Authenticated, on-demand inspection only; no scan on the image hot path.
+    public function info(): array {return $this->locked(function(){
+        $now=time();$count=0;$bytes=0;$expired=0;
+        foreach($this->files() as $p){clearstatcache(true,$p);$n=@filesize($p);$t=@filemtime($p);if($n===false||$t===false)continue;$count++;$bytes+=$n;if($now-$t>=$this->cfg['ttl'])$expired++;}
+        return ['path'=>$this->dir,'files'=>$count,'bytes'=>$bytes,'expiredFiles'=>$expired];
     });}
     public function purge(): int {return $this->locked(function(){$n=0;foreach($this->files() as $p)if(@unlink($p))$n++;return $n;});}
 }

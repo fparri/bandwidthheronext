@@ -19,17 +19,17 @@ function config(): array {
     $c=array_replace($defaults,$c);foreach($defaults as $key=>$v)if(!is_int($c[$key])||$c[$key]<1)fail(503,'Invalid configuration');
     $contact=$c['user_agent_contact']??'';
     if(!is_string($contact)||strlen($contact)>180||preg_match('/[^\x20-\x7e]|[()]/',$contact))fail(503,'Invalid User-Agent contact');
-    $c['user_agent']='FeatherTrim/0.4.1'.($contact!==''?' ('.$contact.')':'');
+    $c['user_agent']='FeatherTrim/0.5.0'.($contact!==''?' ('.$contact.')':'');
     if(!is_string($c['cache_dir']??null))fail(503,'Cache not configured');return $c;
 }
 try {
-    $c=config();$token=$_SERVER['HTTP_X_HERO_TOKEN']??'';if(!is_string($token)||!hash_equals($c['token'],$token))fail(401,'Unauthorized');
+    $c=config();$token=$_SERVER['HTTP_X_FEATHERTRIM_TOKEN']??'';if(!is_string($token)||!hash_equals($c['token'],$token))fail(401,'Unauthorized');
     $query=$_SERVER['QUERY_STRING']??'';if(!preg_match('/^op=([a-z]+)(?:&|$)/D',$query,$opMatch))fail(400,'Invalid operation');$op=$opMatch[1];
     $method=$_SERVER['REQUEST_METHOD']??'GET';if($method!==($op==='purge'?'POST':'GET'))fail(405,'Method not allowed');
-    $cache=null;try{$cache=new HeroCache($c);}catch(HeroError $e){if($op!=='check')throw $e;}
+    $cache=null;$cacheInfo=null;$cacheError=null;try{$cache=new FeatherTrimCache($c);if($op==='check')$cacheInfo=$cache->info();}catch(FeatherTrimError $e){if($op!=='check')throw $e;$cache=null;$cacheError=$e->getMessage();}
     if($op==='check'){
         $webp=extension_loaded('gd')&&function_exists('imagewebp')&&(gd_info()['WebP Support']??false);
-        $curl=extension_loaded('curl');$dom=class_exists('DOM\\HTMLDocument');jsonResponse(['php'=>PHP_VERSION,'apiVersion'=>8,'avif'=>function_exists('imagecreatefromavif')&&(gd_info()['AVIF Support']??false),'webp'=>$webp,'curl'=>$curl,'dom'=>$dom,'exif'=>function_exists('exif_read_data'),'cache'=>$cache!==null,'ready'=>PHP_VERSION_ID>=80400&&$webp&&$curl&&$dom&&$cache!==null,'ttl'=>$c['ttl'],'maxCache'=>$c['max_cache'],'maxInput'=>$c['max_input'],'maxPixels'=>$c['max_pixels'],'requestsPerMinute'=>$c['requests_per_minute']]);
+        $curl=extension_loaded('curl');$dom=class_exists('DOM\\HTMLDocument');jsonResponse(['php'=>PHP_VERSION,'apiVersion'=>9,'avif'=>function_exists('imagecreatefromavif')&&(gd_info()['AVIF Support']??false),'webp'=>$webp,'curl'=>$curl,'dom'=>$dom,'exif'=>function_exists('exif_read_data'),'cache'=>$cache!==null,'cacheInfo'=>$cacheInfo,'cacheError'=>$cacheError,'ready'=>PHP_VERSION_ID>=80400&&$webp&&$curl&&$dom&&$cache!==null,'ttl'=>$c['ttl'],'maxCache'=>$c['max_cache'],'maxInput'=>$c['max_input'],'maxPixels'=>$c['max_pixels'],'requestsPerMinute'=>$c['requests_per_minute']]);
     }
     if($op==='purge'){$cache->rate();jsonResponse(['removed'=>$cache->purge()]);}
     if($op==='html'){$cache->rate();
@@ -39,8 +39,8 @@ try {
     [$url,$q,$side,$gray,$scope]=imageParameters($query);
     $key=implode('|',['v3',$q,$side,(int)$gray,$url]);$result=$cache->get($key);$hit=$result!==null;$cacheable=$hit;
     if(!$result){$cache->rate();$r=fetchPublic($url,$c['max_input'],'image/*',$scope,$c['user_agent']);$result=imageResult($r['body'],$q,$side,$gray,$c['max_pixels']);$result['original']=strlen($r['body']);$cacheable=$r['cacheable'];if($cacheable)$cache->put($key,$result);}
-    header('Content-Type: '.$result['mime']);header('Cross-Origin-Resource-Policy: cross-origin');header('X-Hero-Reason: '.($result['reason']??'unchanged'));header('X-Hero-Original: '.$result['original']);header('X-Hero-Result: '.strlen($result['data']));header('X-Hero-Cache: '.($hit?'HIT':'MISS'));header('Vary: X-Hero-Token');
+    header('Content-Type: '.$result['mime']);header('Cross-Origin-Resource-Policy: cross-origin');header('X-FeatherTrim-Reason: '.($result['reason']??'unchanged'));header('X-FeatherTrim-Original: '.$result['original']);header('X-FeatherTrim-Result: '.strlen($result['data']));header('X-FeatherTrim-Cache: '.($hit?'HIT':'MISS'));header('Vary: X-FeatherTrim-Token');
     // Allow browser caching only for cacheable public originals. Never allow a shared HTTP cache.
     if($cacheable)header('Cache-Control: private, max-age='.min(3600,$c['ttl']));
     echo $result['data'];
-} catch(HeroError $e){header('X-Hero-Error: '.($e->reason?:'http-'.$e->status));jsonResponse(['error'=>$e->getMessage()],$e->status);}catch(Throwable $e){error_log('FeatherTrim: '.$e::class);header('X-Hero-Error: internal');jsonResponse(['error'=>'Internal PHP server error'],500);}
+} catch(FeatherTrimError $e){header('X-FeatherTrim-Error: '.($e->reason?:'http-'.$e->status));jsonResponse(['error'=>$e->getMessage()],$e->status);}catch(Throwable $e){error_log('FeatherTrim: '.$e::class);header('X-FeatherTrim-Error: internal');jsonResponse(['error'=>'Internal PHP server error'],500);}
