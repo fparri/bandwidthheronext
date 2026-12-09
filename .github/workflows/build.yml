@@ -31,16 +31,21 @@ jobs:
         run: bash scripts/test.sh --full
       - name: HTTP endpoint tests
         run: python3 tests/http.test.py
-      - name: Generate ZIPs
-        run: python3 scripts/package.py
+      - name: Generate versioned ZIPs
+        id: package
+        run: |
+          python3 scripts/package.py
+          version=$(python3 -c 'import json; print(json.load(open("extension/manifest.json"))["version"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Validate archive contents and hashes
         run: |
+          python3 tests/package.test.py
           cd dist
           sha256sum -c SHA256SUMS.txt
           for file in *.zip; do unzip -t "$file"; done
       - uses: actions/upload-artifact@v6
         with:
-          name: feathertrim
+          name: feathertrim-${{ steps.package.outputs.version }}
           path: dist/*
           if-no-files-found: error
           compression-level: 0

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — Versioned build artifacts (beta)
+- The GitHub Actions artifact and the Chromium, Firefox and PHP ZIP filenames now use the release version read from the extension manifest automatically.
+- Clean stale generated archives, verify package names and hashes, preserve deterministic builds and all existing CI gates.
+- API 9, cache v3, settings, browser IDs and compression behavior unchanged. No adaptive compression by image category.
+
 ## 0.5.0 — Clean identity & cache dashboard (beta)
 - Exclusive FeatherTrim identifiers, API 9 headers, explicit scope, new Gecko ID; removed old protocol and settings aliases. Fresh installation may require manual settings import.
 - User-focused English README and private cache setup guide. Authenticated on-demand cache path, bytes, file count and expiry diagnostics.

@@ -4,7 +4,7 @@
 
 Save mobile data and make browsing lighter. FeatherTrim is a free, open-source browser extension that compresses eligible public images through your own PHP server or blocks selected resources before downloading them.
 
-**Version 0.5.0 · Beta · English interface · GPL-3.0-or-later**
+**Version 0.5.1 · Beta · English interface · GPL-3.0-or-later**
 
 ## What you can do
 
@@ -16,7 +16,7 @@ Save mobile data and make browsing lighter. FeatherTrim is a free, open-source b
 
 ## Get started
 
-1. Download the Chromium or Firefox ZIP from the project's release or build artifacts and extract it.
+1. Download the versioned artifact (`feathertrim-<version>.zip`) from GitHub Actions, or the individual browser ZIP from the project's release. Extract the browser ZIP matching your browser (for example, `feathertrim-chromium-0.5.1.zip`).
 2. **Chrome / Edge / Brave:** open the browser's Extensions page, enable Developer mode, select **Load unpacked**, and choose the extracted folder.
 3. **Firefox 140+:** open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and choose `manifest.json`. A signed package is required for ordinary permanent installation. These ZIPs are unsigned beta builds.
 4. Open FeatherTrim in the toolbar. For compression or HTML Lite, configure your personal HTTPS PHP server: follow the [server setup guide](SERVER.md), enter the endpoint and access token in **Settings**, choose **Check connection**, and save. API 9 is required.
@@ -47,9 +47,9 @@ In **Settings → Check connection → Server cache**, see the actual storage lo
 
 FeatherTrim sends eligible image URLs to your own server, without forwarding site cookies or authorization headers. The hosting provider may record URLs in access logs. There is no project telemetry. Do not use compression or HTML Lite on confidential, authenticated or intranet sites. Prefer a list of public sites in Settings. Public URLs can still contain private information. FeatherTrim does not bypass site security policies or guarantee that every image can be processed. Images loaded through scripts, browser caches or service workers may not be intercepted. Compression consumes server CPU and upstream bandwidth.
 
-## Updating to 0.5.0
+## Updating
 
-This version requires the matching API 9 PHP package. Export your settings before changing installations; the export does not include your token or statistics. Update the server, keep your private `config.php` and token, then install the new extension. Firefox uses a new add-on ID: disable or remove the previous installation and import settings manually. Re-enter the token, check the connection, and save. If you also change the server cache directory, the old files are not moved automatically.
+Version 0.5.1 changes packaging only, apart from version labels. Existing API 9 installations can keep their settings and server. When upgrading from API 8 or older, use the matching API 9 PHP package. Export your settings before changing installations; the export does not include your token or statistics. When upgrading from API 8, update the server, keep your private `config.php` and token, then install the new extension. Firefox changed add-on ID in 0.5.0: if upgrading from an earlier version, disable or remove that installation and import settings manually. Re-enter the token, check the connection, and save. If you also change the server cache directory, the old files are not moved automatically.
 
 ## Help and development
 

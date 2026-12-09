@@ -1,4 +1,14 @@
-# FeatherTrim 0.5.0 — Clean identity & cache dashboard
+# FeatherTrim 0.5.1 — Versioned build artifacts
+
+## Scope and evidence
+- Packaging only, apart from version labels and User-Agent. API 9, cache v3, browser IDs, runtime policy and compression unchanged. No adaptive classification by image type, as requested.
+- GitHub Actions artifact naming: https://github.com/actions/upload-artifact and https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands?tool=bash . Artifact name receives the manifest version via GITHUB_OUTPUT. ZIP names use the same manifest version. No new dependencies or actions; existing gates retained.
+- `bash scripts/test.sh`: PASS (syntax, policy, diagnostics, UI, PHP security/cache). GD/DOM/AVIF GD unavailable and skipped locally. `python3 tests/http.test.py`: PASS (authenticated API 9 and cache fixtures; not real upstream compression).
+- `python3 scripts/package.py` and `python3 tests/package.test.py`: PASS for 0.5.1 and for a temporary test copy with manifest version 0.6.7. Rebuild removed stale generated names (including unversioned ones); SHA256SUMS identical on repeated packaging with unchanged inputs. Checksums, expected names, ZIP integrity, license inclusion, manifest versions and exclusion of private config verified.
+- GitHub workflow not run here. Native browser and full PHP gates remain required; no new native results.
+
+## Previous release evidence (0.5.0, unchanged functional baseline)
+
 
 ## Research and decisions — 2026-12-09
 - PHP manual, https://www.php.net/manual/en/function.sys-get-temp-dir.php and https://www.php.net/manual/en/filesystem.configuration.php : a system temp directory is not necessarily visible in a hosting file manager; preserve private directory validation, document an explicit absolute path, and report resolved storage only after authentication. `open_basedir` restrictions can prevent access: do not weaken them.
