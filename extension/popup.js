@@ -1,6 +1,6 @@
 'use strict';
 const {api, $, call, status, run} = UI;
-let state, tab, busy = false;
+let state, tab, busy = false, proxyPaused=false;
 const controls = ['enabled','media','fonts','preserve','click','grayDisplay','profile','excluded'];
 const compression = () => ['compress','gray'].includes(state.mode);
 function showStats(s) {
@@ -10,7 +10,7 @@ function showStats(s) {
   $('bar').style.width = pct+'%';
   $('traffic').textContent = `${FeatherTrim.bytes(s.original)} original · ${FeatherTrim.bytes(s.received)} received`;
   for (const k of ['compressed','blocked']) $(k).textContent = s[k].toLocaleString('en-US');
-  const entries = [['Redirect attempts',s.attempted],['Tracked redirects (0.8+)',s.trackedRedirects],['Redirects with observed outcome',s.settledRedirects],['Redirects without observed outcome',Math.max(0,s.trackedRedirects-s.settledRedirects)],['Other redirect outcomes',s.otherRedirectOutcomes],['Proxy request starts',s.proxyStarts],['Unpaired proxy outcomes',s.unpairedProxyOutcomes],['Cancelled requests',s.cancelled],['Excluded by policy',s.skipped],['Direct originals (incl. fallbacks)',s.direct],['Cached originals',s.originalCache],['Unchanged',s.unchanged],['Unchanged: limits/policy/format*',s.unchangedFormat],['Browser proxy cache',s.cached],['Proxy errors',s.errors],['Rate limit (429)',s.rateLimited],['Input too large (413)',s.tooLarge],['CSP violations observed',s.csp],['Missing headers',s.missingHeaders],['Fallback attempts',s.fallback],['Last HTTP',s.lastHttp||'—'],['Last PHP result',s.lastReason||'—'],['Last HTTP error',s.lastErrorHttp||'—'],['Last error reason',s.lastErrorReason||'—'],['Last network error',s.lastNetworkError||'—']];
+  const entries = [['Redirect attempts',s.attempted],['Tracked redirects (0.8+)',s.trackedRedirects],['Redirects with observed outcome',s.settledRedirects],['Redirects without observed outcome',Math.max(0,s.trackedRedirects-s.settledRedirects)],['Other redirect outcomes',s.otherRedirectOutcomes],['Proxy request starts',s.proxyStarts],['Unpaired proxy outcomes',s.unpairedProxyOutcomes],['Cancelled requests',s.cancelled],['Excluded by policy',s.skipped],['Direct originals (incl. fallbacks)',s.direct],['Cached originals',s.originalCache],['Unchanged',s.unchanged],['Unchanged: limits/policy/format*',s.unchangedFormat],['Browser proxy cache',s.cached],['Proxy errors',s.errors],['Rate limit (429)',s.rateLimited],['Input too large (413)',s.tooLarge],['CSP violations observed',s.csp],['Missing headers',s.missingHeaders],['Fallback attempts',s.fallback],['Network-triggered fallbacks',s.networkFallback],['Temporary proxy pauses',s.proxyPauses],['Last HTTP',s.lastHttp||'—'],['Last PHP result',s.lastReason||'—'],['Last HTTP error',s.lastErrorHttp||'—'],['Last error reason',s.lastErrorReason||'—'],['Last network error',s.lastNetworkError||'—']];
   $('imageStats').replaceChildren(...entries.flatMap(([label,value]) => {
     const dt=document.createElement('dt'), dd=document.createElement('dd');
     dt.textContent=label; dd.textContent=String(value); return [dt,dd];
@@ -42,6 +42,7 @@ function render() {
   if(state.enabled&&compression()&&(!state.server||!state.token))status('Set up your server to compress images.');
   else if(FeatherTrim.matches(h,state.excluded)||h&&h===FeatherTrim.host(state.server))status('Data saving excluded on this site.');
   else if(state.only.length&&!FeatherTrim.matches(h,state.only))status('Site not on the allowlist.');
+  else if(state.enabled&&compression()&&proxyPaused)status('Proxy busy · originals until reload.');
   else if(state.enabled&&compression()&&state.coverage==='public'&&!state.cdnDomains.length)status('No public CDNs configured. Using Extended.');
   else status(state.enabled?'Active · reload to apply.':'Paused.');
 }
@@ -61,13 +62,13 @@ async function save(key) {
       else if(next.profile==='saving')Object.assign(next,{media:true,fonts:false});
       else if(['light','balanced'].includes(next.profile))Object.assign(next,{media:false,fonts:false});
     }
-    state=(await call('save',{settings:next})).settings; render();
+    state=(await call('save',{settings:next})).settings; proxyPaused=false;render();
   } catch(e){render();status(e.message,true);} finally{busy=false;}
 }
 async function init(){
   [tab]=await api.tabs.query({active:true,currentWindow:true});
-  const r=await call('get',{tabId:tab?.id});state=r.settings;render();showStats(r.stats);showDomains(r.domains);
-  const refreshDomains=async()=>{const r=await call('get',{tabId:tab?.id});showStats(r.stats);showDomains(r.domains);};
+  const r=await call('get',{tabId:tab?.id});state=r.settings;proxyPaused=r.proxyPaused;render();showStats(r.stats);showDomains(r.domains);
+  const refreshDomains=async()=>{const r=await call('get',{tabId:tab?.id});proxyPaused=r.proxyPaused;render();showStats(r.stats);showDomains(r.domains);};
   $('domainDetails').addEventListener('toggle',()=>{if($('domainDetails').open)void refreshDomains().catch(e=>status(e.message,true));});
   $('refreshDomains').addEventListener('click',()=>run($('refreshDomains'),refreshDomains));
   for(const k of controls)$(k).addEventListener('change',()=>save(k));

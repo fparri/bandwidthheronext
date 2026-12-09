@@ -14,11 +14,42 @@ const tabDomains=new Map();
 const responseErrors=new Map();
 const redirects=new Map();
 const MAX_TRACKED=1024;
+// A short burst of capacity failures pauses compression in the affected tab
+// until navigation/settings change. Session rules survive worker suspension.
+const capacityFailures=new Map();
+function signalFailure(s,d,tracked){
+ if(!tracked||!Number.isInteger(d.tabId)||d.tabId<0||!Number.isInteger(d.frameId)||d.frameId<0)return;
+ // Use the original event URL, not a decoded nested query string.
+ if(tracked.tabId!==d.tabId||tracked.frameId!==d.frameId||tracked.prefix!==s.server+'?op=image&')return;
+ if(tracked.documentId&&d.documentId&&tracked.documentId!==d.documentId)return;
+ const url=tracked.source;
+ if(!url||(!isProxy(s,d.url)&&d.url!==url)||!inScope(s,{...d,url})||!FeatherTrim.imageScope(url,s.coverage,s.cdnDomains))return;
+ const documentId=tracked.documentId||d.documentId;const target=documentId?{documentId}:{frameId:d.frameId};
+ // Never await a content-script response from the serialized worker queue.
+ void api.tabs.sendMessage(d.tabId,{type:'image-terminal',url},target).catch(()=>{});
+}
+async function capacityFailure(s,d,status,tracked){
+ if(!tracked?.source||tracked.tabId!==d.tabId||tracked.prefix!==s.server+'?op=image&'||![429,503,509].includes(status)||!isProxy(s,d.url)||!s.enabled||!['compress','gray'].includes(s.mode)||!Number.isInteger(d.tabId)||d.tabId<0)return;
+ if(!inScope(s,{...d,url:tracked.source})||!FeatherTrim.imageScope(tracked.source,s.coverage,s.cdnDomains))return;
+ const now=Date.now(),tab=d.tabId;
+ let history=(capacityFailures.get(tab)||[]).filter(t=>now-t<30000);
+ history.push(now);if(!capacityFailures.has(tab)&&capacityFailures.size>=64)capacityFailures.delete(capacityFailures.keys().next().value);
+ capacityFailures.set(tab,history.slice(-3));if(history.length<3)return;
+ const rules=await api.declarativeNetRequest.getSessionRules();
+ if(rules.some(r=>r.priority===90&&r.condition.tabIds?.includes(tab)))return;
+ // Do not suppress the token/header rule on the proxy itself, or other resource types.
+ if(rules.length>=500)return;
+ const used=new Set(rules.map(r=>r.id));let id=100;while(used.has(id))id++;
+ await api.declarativeNetRequest.updateSessionRules({addRules:[{id,priority:90,action:{type:'allow'},condition:{tabIds:[tab],resourceTypes:['image'],requestMethods:['get'],regexFilter:'^https?://',excludedRequestDomains:[FeatherTrim.host(s.server)]}}]});
+ add({proxyPauses:1});
+}
+
 function trackRedirect(d,prefix){
  if(typeof d.requestId!=='string')return;
  const previous=redirects.get(d.requestId);
  if(!previous&&redirects.size>=MAX_TRACKED)redirects.delete(redirects.keys().next().value);
- redirects.set(d.requestId,{prefix,count:(previous?.count||0)+1});
+ // Original candidate retained only while this request is tracked, never exported.
+ redirects.set(d.requestId,{prefix,count:(previous?.count||0)+1,source:previous?.source||(typeof d.url==='string'&&d.url.length<=1800?d.url:undefined),tabId:d.tabId,frameId:d.frameId,documentId:d.documentId});
 }
 function settleRedirect(d,proxy){
  const tracked=redirects.get(d.requestId);redirects.delete(d.requestId);
@@ -57,7 +88,7 @@ function add(delta,lastHttp,reason,networkError){
  if(typeof networkError==='string')pending.lastNetworkError=/^(?:net::ERR_[A-Z0-9_]+|NS_ERROR_[A-Z0-9_]+|NS_BINDING_[A-Z0-9_]+)$/.test(networkError)?networkError:'network-error';
  if(flushTimer===null)flushTimer=setTimeout(()=>{serial(flushStats);},250);
 }
-async function clearOverrides(tabId){const rules=await api.declarativeNetRequest.getSessionRules();const ids=rules.filter(r=>tabId===undefined||r.condition.tabIds?.includes(tabId)).map(r=>r.id);if(ids.length)await api.declarativeNetRequest.updateSessionRules({removeRuleIds:ids});}
+async function clearOverrides(tabId){if(tabId===undefined)capacityFailures.clear();else capacityFailures.delete(tabId);for(const r of redirects.values())if(tabId===undefined||r.tabId===tabId)delete r.source;const rules=await api.declarativeNetRequest.getSessionRules();const ids=rules.filter(r=>tabId===undefined||r.condition.tabIds?.includes(tabId)).map(r=>r.id);if(ids.length)await api.declarativeNetRequest.updateSessionRules({removeRuleIds:ids});}
 async function apply(s){
  const old=await api.declarativeNetRequest.getDynamicRules(),next=FeatherTrim.rules(s);
  const checks=await Promise.all(next.map(r=>api.declarativeNetRequest.isRegexSupported({regex:r.condition.regexFilter,isCaseSensitive:false,requireCapturing:r.action.type==='redirect'&&!!r.action.redirect.regexSubstitution})));
@@ -101,11 +132,11 @@ api.runtime.onMessage.addListener((m,sender,reply)=>{
  serial(async()=>{
   const s=await settings();
   switch(m.type){
-   case 'get':return {settings:s,stats:await stats(),domains:domainSummary(m.tabId)};
+   case 'get':return {settings:s,stats:await stats(),domains:domainSummary(m.tabId),proxyPaused:Number.isInteger(m.tabId)&&(await api.declarativeNetRequest.getSessionRules()).some(r=>r.priority===90&&r.condition.tabIds?.includes(m.tabId))};
    case 'page':{const h=FeatherTrim.host(sender.url);return {active:s.enabled&&!FeatherTrim.matches(h,[...s.excluded,...FeatherTrim.localDomains,FeatherTrim.host(s.server)])&&(!s.only.length||FeatherTrim.matches(h,s.only)),mode:s.mode,coverage:s.coverage,cdnDomains:s.cdnDomains,grayDisplay:s.grayDisplay,preserve:s.preserve,click:s.click,proxyHost:FeatherTrim.host(s.server),proxyReady:!!(s.server&&s.token),excluded:[...s.excluded,...FeatherTrim.localDomains]};}
    case 'save':{const next=FeatherTrim.normalize(m.settings);await apply(next);try{await clearOverrides();await api.storage.local.set({settings:next});}catch(e){try{await apply(s);}catch{throw Error('Settings rollback failed. Disable and reload the extension.');}throw Error('Settings not saved; previous rules restored.');}currentSettings=next;return {settings:next};}
    case 'reset':await api.storage.local.set({stats:{...FeatherTrim.empty}});if(flushTimer!==null)clearTimeout(flushTimer);flushTimer=null;pending={};tabDomains.clear();responseErrors.clear();redirects.clear();return {};
-   case 'allow':if(!page||typeof m.url!=='string')throw Error('Page context and URL required');if(!s.enabled)throw Error('Data saving is paused');const origin=FeatherTrim.host(sender.url),source=FeatherTrim.host(m.url);const exclusions=[...s.excluded,...FeatherTrim.localDomains,FeatherTrim.host(s.server)];if(FeatherTrim.matches(origin,exclusions)||FeatherTrim.matches(source,exclusions)||s.only.length&&!FeatherTrim.matches(origin,s.only))throw Error('Site excluded');if(m.fallback===true){if(!['compress','gray'].includes(s.mode)||!s.server||!s.token||!FeatherTrim.imageScope(m.url,s.coverage,s.cdnDomains))throw Error('Fallback not applicable');}else if(s.mode!=='block')throw Error('Restore not applicable');await allow(sender.tab.id,m.url);if(m.fallback===true)add({fallback:1});return {};
+   case 'allow':if(!page||typeof m.url!=='string')throw Error('Page context and URL required');if(!s.enabled)throw Error('Data saving is paused');const origin=FeatherTrim.host(sender.url),source=FeatherTrim.host(m.url);const exclusions=[...s.excluded,...FeatherTrim.localDomains,FeatherTrim.host(s.server)];if(FeatherTrim.matches(origin,exclusions)||FeatherTrim.matches(source,exclusions)||s.only.length&&!FeatherTrim.matches(origin,s.only))throw Error('Site excluded');if(m.fallback===true){if(!['compress','gray'].includes(s.mode)||!s.server||!s.token||!FeatherTrim.imageScope(m.url,s.coverage,s.cdnDomains))throw Error('Fallback not applicable');}else if(s.mode!=='block')throw Error('Restore not applicable');await allow(sender.tab.id,m.url);if(m.fallback===true)add({fallback:1,...(m.fromNetwork===true?{networkFallback:1}:{})});return {};
    case 'csp':if(page&&s.enabled&&['compress','gray'].includes(s.mode))add({csp:1});return {};
    case 'image-test':return await imageTest(m.settings?FeatherTrim.normalize(m.settings):s,m.url);
    case 'check':return (await serverCall(m.settings?FeatherTrim.normalize(m.settings):s,'check')).data;
@@ -140,7 +171,7 @@ api.webRequest.onCompleted.addListener(d=>{
  serial(async()=>{
   const s=await settings();
   const observedError=responseErrors.get(d.requestId);responseErrors.delete(d.requestId);
-  const proxy=proxyEvent(s,d);settleRedirect(d,proxy);
+  const proxy=proxyEvent(s,d),tracked=redirects.get(d.requestId);settleRedirect(d,proxy);
   if(!proxy){
     if(inScope(s,d)){
       const decision=FeatherTrim.imageDecision(d.url,s.coverage,s.cdnDomains);
@@ -152,7 +183,7 @@ api.webRequest.onCompleted.addListener(d=>{
   }
   const record=reason=>recordDomain(d.tabId,proxySource(d.url),reason);
   const failure=observedError?.reason||'http-'+d.statusCode;
-  if(d.statusCode!==200&&d.statusCode!==304){record(/^((upstream-)?http-[1-5][0-9]{2})$/.test(failure)?'error-'+failure:'errors');add({errors:1,...(d.statusCode===429?{rateLimited:1}:{}),...(d.statusCode===413?{tooLarge:1}:{})},d.statusCode,failure);return;}
+  if(d.statusCode!==200&&d.statusCode!==304){record(/^((upstream-)?http-[1-5][0-9]{2})$/.test(failure)?'error-'+failure:'errors');add({errors:1,...(d.statusCode===429?{rateLimited:1}:{}),...(d.statusCode===413?{tooLarge:1}:{})},d.statusCode,failure);signalFailure(s,d,tracked);await capacityFailure(s,d,d.statusCode,tracked);return;}
   if(d.fromCache||d.statusCode===304){record('cached');add({cached:1},d.statusCode);return;}
   const headers=Object.fromEntries((d.responseHeaders||[]).map(h=>[h.name.toLowerCase(),h.value]));
   const sizes=FeatherTrim.imageSizes(headers['x-feathertrim-original'],headers['x-feathertrim-result']);
@@ -164,11 +195,11 @@ api.webRequest.onCompleted.addListener(d=>{
 },filter,['responseHeaders']);
 api.webRequest.onErrorOccurred.addListener(d=>{serial(async()=>{
  const observed=responseErrors.get(d.requestId);responseErrors.delete(d.requestId);
- const proxy=proxyEvent(await settings(),d),tracked=redirects.has(d.requestId);
+ const s=await settings(),proxy=proxyEvent(s,d),tracked=redirects.get(d.requestId);
  settleRedirect(d,proxy);
  if(!proxy&&!tracked)return;
- if(!observed&&cancelledError(d.error)){add({cancelled:1});recordDomain(d.tabId,proxy?proxySource(d.url):d.url,'cancelled');return;}
+ if(!observed&&cancelledError(d.error)){add({cancelled:1});recordDomain(d.tabId,proxy?proxySource(d.url):d.url,'cancelled');signalFailure(s,d,tracked);return;}
  if(!proxy)return; // A terminal event on another URL is not a proxy failure.
  const reason=observed?.reason||(observed?.status?'http-'+observed.status:'network-error');recordDomain(d.tabId,proxySource(d.url),/^((upstream-)?http-[1-5][0-9]{2})$/.test(reason)?'error-'+reason:'errors');
- const status=observed?.status||0;add({errors:1,...(status===429?{rateLimited:1}:{}),...(status===413?{tooLarge:1}:{})},status,reason,d.error);
+ const status=observed?.status||0;add({errors:1,...(status===429?{rateLimited:1}:{}),...(status===413?{tooLarge:1}:{})},status,reason,d.error);signalFailure(s,d,tracked);await capacityFailure(s,d,status,tracked);
  });},filter);

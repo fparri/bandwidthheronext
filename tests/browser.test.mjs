@@ -21,6 +21,8 @@ const denied=['/private-photo.jpg?token=secret','/unrecognized?format=secret','/
 const publicAllowed=['/render?crop=16%3A9&custom=opaque-value','/thumbnail?q=tbn:ANd9GcT_example','/render?utm_source=public.news&width=800','/photo-1796714575757-8a263aa9ef04?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D','/render?id=abc%3d%3D&width=500'];
 const publicFailure='/failed-photo?custom=opaque';
 const responsiveFailure='/failed-responsive.jpg?custom=opaque';
+const cancelledPath='/aborted-responsive.jpg?width=200';
+const lazyPath='/offscreen-lazy.jpg?width=200';
 const publicDenied=['/render?width=800&access_token=secret','/render?x-amz-credential=secret','/render?format=webp&src=private','/render?foo=%26token%3Dsecret','/render?id=abc%3Ddef','/render?id=abc%3D%3D%3D','/render?id=abc%3D&token=secret'];
 const key=join(profile,'fixture.key'),cert=join(profile,'fixture.crt');
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj',`/CN=${proxyHost}`,'-addext',`subjectAltName=DNS:${originHost},DNS:${proxyHost},DNS:${wikiHost}`,'-keyout',key,'-out',cert],{stdio:'ignore'});
@@ -30,6 +32,7 @@ const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res
   const url=req.url||'';const start=url.indexOf('&src=');
   proxies.push({source:start<0?'':url.slice(start+5),token:req.headers['x-feathertrim-token'],cookie:req.headers.cookie,referer:req.headers.referer});
   if(start<0||req.headers['x-feathertrim-token']!==token){res.statusCode=401;res.end();return;}
+  if(/\/busy-[123]\.jpg\?width=200$/.test(url)){res.statusCode=509;res.setHeader('Content-Type','text/plain');res.end('Busy');return;}
   if(url.endsWith(publicFailure)||url.endsWith(responsiveFailure)){res.statusCode=502;res.setHeader('Content-Type','application/json');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-FeatherTrim-Error','upstream-http-403');res.end(JSON.stringify({error:'Origin HTTP 403'}));return;}
   res.setHeader('Content-Type','image/png');res.setHeader('Cross-Origin-Resource-Policy','cross-origin');res.setHeader('X-FeatherTrim-Original','1000');res.setHeader('X-FeatherTrim-Result',String(png.length));res.setHeader('X-FeatherTrim-Reason','compressed');res.end(png);return;
  }
@@ -37,6 +40,10 @@ const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res
   const imgs=[...publicAllowed,...publicDenied,publicFailure].map(src=>`<img src="${src}" width="40" height="40">`).join('');
   res.setHeader('Content-Type','text/html');res.end('<!doctype html>'+imgs+`<picture><source media="(min-width: 1px)" srcset="${responsiveFailure} 1x"><img id="responsive" src="/fallback.jpg" srcset="/fallback.jpg 1x" sizes="40px" width="40" height="40"></picture>`);return;
  }
+ if(req.url==='/gallery-recovery'){
+  res.setHeader('Content-Type','text/html');res.end(`<!doctype html><picture><source media="(min-width: 1px)" srcset="${cancelledPath} 1x"><img id="aborted" src="/gallery-fallback.jpg" width="80" height="80"></picture><img id="healthy" src="${wikiAllowed[0]}" width="80" height="80"><div style="height:10000px"></div><img id="lazy" loading="lazy" src="${lazyPath}" width="80" height="80">`);return;
+ }
+ if(req.url?.startsWith('/capacity-page')){res.setHeader('Content-Type','text/html');res.end('<!doctype html><main id="capacity"></main>');return;}
  if(req.url==='/test-page'){
   const imgs=[...allowed.slice(0,3),...allowed.slice(5),...denied,...wikiAllowed,...wikiDenied].map((src,i)=>`<img id="image${i}" src="${src}" width="40" height="40">`).join('');
   res.setHeader('Content-Type','text/html');res.end(`<!doctype html>${imgs}<div style="width:40px;height:40px;background-image:url('${allowed[3]}')"></div><iframe src="/frame"></iframe>`);return;
@@ -49,7 +56,7 @@ await new Promise(r=>tls.listen(0,'127.0.0.1',r));
 const child=spawn(bin,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--no-proxy-server',`--host-resolver-rules=MAP fixture.feathertrim.example.com 127.0.0.1, MAP ${originHost}:443 127.0.0.1:${tls.address().port}, MAP ${proxyHost}:443 127.0.0.1:${tls.address().port}, MAP ${wikiHost}:443 127.0.0.1:${tls.address().port}`,'--ignore-certificate-errors','--disable-background-networking','--remote-debugging-port=0',`--user-data-dir=${profile}`,`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,'about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn){let e;for(let i=0;i<80;i++){try{const r=await fn();if(r)return r;}catch(err){e=err;}await sleep(150);}throw e||Error('timeout: browser/extension not reachable (check executable and policy)');}
-async function cdp(url){const w=new WebSocket(url);await new Promise((ok,no)=>{w.onopen=ok;w.onerror=no;});let id=0;const pending=new Map();w.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [ok,no]=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result);}};return {send(method,params={}){return new Promise((ok,no)=>{const i=++id;pending.set(i,[ok,no]);w.send(JSON.stringify({id:i,method,params}));});},close(){w.close();}};}
+async function cdp(url){const w=new WebSocket(url);await new Promise((ok,no)=>{w.onopen=ok;w.onerror=no;});let id=0;const pending=new Map(),listeners=new Map();w.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [ok,no]=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result);}else if(m.method)listeners.get(m.method)?.(m.params);};return {on(method,fn){listeners.set(method,fn);},send(method,params={}){return new Promise((ok,no)=>{const i=++id;pending.set(i,[ok,no]);w.send(JSON.stringify({id:i,method,params}));});},close(){w.close();}};}
 // Chromium derives the ID of an unpacked, keyless extension from its path.
 // This smoke test runs on Linux; never choose an arbitrary background.js target.
 const manifest=JSON.parse(await readFile(join(ext,'manifest.json'),'utf8'));
@@ -125,6 +132,34 @@ assert.equal(await evaluate(pg,`document.querySelector('#responsive').getAttribu
 assert(proxies.some(x=>x.source===`https://${originHost}${publicFailure}`),'failed image must first reach proxy');
 await until(async()=>{const s=await stats();return s.errors>=1&&s.fallback>=1;});
 console.log('Public CDN opt-in, sensitive bypass, JSON-error fallback and responsive attribute preservation: OK');
+// Force an actual browser-level abort after a DNR redirect, not a PHP error.
+// This also exercises a gallery with a responsive candidate and an offscreen lazy image.
+await save(networkSettings);await message({type:'reset'});
+let forcedAborts=0,interceptError;
+pg.on('Fetch.requestPaused',e=>{void (async()=>{
+ if(e.request.url.includes(cancelledPath)&&forcedAborts===0){forcedAborts++;await pg.send('Fetch.failRequest',{requestId:e.requestId,errorReason:'Aborted'});}
+ else await pg.send('Fetch.continueRequest',{requestId:e.requestId});
+ })().catch(e=>{interceptError=e;});});
+await pg.send('Fetch.enable',{patterns:[{urlPattern:`https://${proxyHost}/*aborted-responsive.jpg*`,requestStage:'Request'}]});
+await pg.send('Page.navigate',{url:`https://${originHost}/gallery-recovery`});
+await until(async()=>{if(interceptError)throw interceptError;return forcedAborts===1&&await evaluate(pg,`['aborted','healthy'].every(id=>{const i=document.getElementById(id);return i?.complete&&i.naturalWidth>0})`);});
+await pg.send('Fetch.disable');
+assert.equal(forcedAborts,1);assert(origins.includes(cancelledPath),'aborted image must recover original');
+assert.equal(await evaluate(pg,`document.querySelector('picture source').getAttribute('srcset')`),cancelledPath+' 1x');
+assert(!origins.includes(lazyPath)&&!proxies.some(p=>p.source.endsWith(lazyPath)),'offscreen lazy candidate should not be forced');
+await until(async()=>{const s=await stats();return s.fallback>=1;});
+console.log('Native aborted responsive gallery, original recovery and lazy preservation: OK');
+// A burst of real 509 responses opens a tab-scoped session bypass. Sequential
+// images avoid timing assumptions about already dispatched concurrent requests.
+await pg.send('Page.navigate',{url:`https://${originHost}/capacity-page`});
+await until(async()=>await evaluate(pg,`!!document.getElementById('capacity')`));await message({type:'reset'});
+async function appendImage(path,name){await evaluate(pg,`(()=>{const img=document.createElement('img');img.id=${JSON.stringify(name)};img.src=${JSON.stringify(path)};document.getElementById('capacity').append(img);return true;})()`);await until(async()=>await evaluate(pg,`(()=>{const i=document.getElementById(${JSON.stringify(name)});return !!(i?.complete&&i.naturalWidth>0)})()`));}
+for(let i=1;i<=3;i++){await appendImage(`/busy-${i}.jpg?width=200`,`busy${i}`);await until(async()=>{const s=await stats();return s.errors>=i;});}
+await until(async()=>{const s=await stats();return s.proxyPauses===1;});
+const after='/after-busy.jpg?width=200';await appendImage(after,'after');assert(origins.includes(after));assert(!proxies.some(p=>p.source.endsWith(after)));
+await pg.send('Page.navigate',{url:`https://${originHost}/capacity-page?reload=1`});await until(async()=>await evaluate(pg,`location.search==='?reload=1'&&!!document.getElementById('capacity')`));
+const resume='/after-navigation.jpg?width=200';await appendImage(resume,'resume');assert(proxies.some(p=>p.source.endsWith(resume)),'compression must resume after navigation');
+console.log('Native 509 burst, direct originals during pause and navigation reset: OK');
 assert.equal(await save({enabled:true,mode:'block',preserve:true,click:true}),1);
 await pg.send('Page.navigate',{url:`http://fixture.feathertrim.example.com:${fixture.address().port}/`});const dims=await until(async()=>{const r=await evaluate(pg,`(()=>{const i=document.querySelector('#image');return i?.complete&&i.naturalWidth?{w:i.width,h:i.height,n:i.naturalWidth,mark:i.getAttribute('data-feathertrim-placeholder')}:null})()`);return r?.mark==='click'?r:null;});assert.deepEqual(dims,{w:240,h:120,n:300,mark:'click'});assert.equal(requests,0,'original should not be downloaded');
 await evaluate(pg,`document.querySelector('#image').click()`);await until(()=>requests===1);await until(async()=>await evaluate(pg,`document.querySelector('#image').naturalWidth===1`));

@@ -152,7 +152,7 @@ function collectOriginHeader(array &$state,string $line): int {
     $state['headers'][$key]=isset($state['headers'][$key])?$state['headers'][$key].', '.$value:$value;
     return $n;
 }
-function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.8.0'): array {
+function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.8.1'): array {
     if(!extension_loaded('curl'))fail(503,'cURL unavailable');
     for($hop=0;$hop<=2;$hop++) {
         [$p,$host]=validateUrl($url,$imageScope);$ip=resolvedIp($host);$port=$p['scheme']==='https'?443:80;

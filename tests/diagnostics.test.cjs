@@ -9,6 +9,7 @@ let rejectStorage=false,rejectStatsRead=false,rejectStatsWrite=false;
 const db={settings:{coverage:'extended',cdnDomains:['cdn.example.com'],enabled:true,mode:'compress',server:'https://example.com/feathertrim/index.php',token:'a'.repeat(64)}};
 const chrome={runtime:{getURL:p=>'chrome-extension://test/'+p,onInstalled:on('installed'),onStartup:on('startup'),onMessage:on('message')},tabs:{onRemoved:on('removed'),onUpdated:on('updated')},webRequest:{onBeforeRequest:on('before'),onBeforeRedirect:on('redirect'),onHeadersReceived:on('headers'),onCompleted:on('completed'),onErrorOccurred:on('error')},storage:{local:{get:async k=>{if(k==='stats'&&rejectStatsRead){rejectStatsRead=false;throw Error('Stats read unavailable');}return {[k]:db[k]};},set:async o=>{if(o.stats&&rejectStatsWrite){rejectStatsWrite=false;throw Error('Stats write unavailable');}if(rejectStorage&&o.settings)throw Error('Storage unavailable');Object.assign(db,o);}}}};
 let dynamicRules=[], sessionRules=[], rejectRegex=false;
+const notices=[];chrome.tabs.sendMessage=async(tab,msg,target)=>{notices.push({tab,msg,target});};
 chrome.declarativeNetRequest={
  getDynamicRules:async()=>dynamicRules,
  isRegexSupported:async()=>({isSupported:!rejectRegex,reason:rejectRegex?'memoryLimitExceeded':undefined}),
@@ -84,6 +85,31 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
  r=await message({type:'save',settings:{...baseline,coverage:'standard'}});assert.equal(r.ok,false);assert.match(r.error,/memoryLimitExceeded/);assert.equal(dynamicRules,previous);assert.equal((await message({type:'get'})).settings.coverage,'public');
  rejectRegex=false;
  rejectStorage=true;const rollbackBefore=JSON.stringify(dynamicRules);r=await message({type:'save',settings:{...baseline,coverage:'standard'}});assert.equal(r.ok,false);assert.match(r.error,/previous rules restored/);assert.equal(JSON.stringify(dynamicRules),rollbackBefore);assert.equal((await message({type:'get'})).settings.coverage,'public');rejectStorage=false;
+ // Correlated terminal signals target only the original document/candidate.
+ const actual='https://cdn.example.net/photo.jpg', dest=proxy;
+ const frame={tabId:8,frameId:2,documentId:'doc-a',initiator:'https://news.example.org',method:'GET'};
+ const redirect=(id,source=actual,extra={})=>handlers.redirect({...frame,requestId:id,url:source,redirectUrl:dest,...extra});
+ redirect('recovery');handlers.error({...frame,requestId:'recovery',url:actual,error:'net::ERR_ABORTED'});
+ await message({type:'get'});assert.equal(notices.length,1);assert.equal(notices[0].msg.url,actual);assert.equal(notices[0].target.documentId,'doc-a');assert.equal(notices[0].tab,8);
+ handlers.error({...frame,requestId:'unrelated',url:actual,error:'net::ERR_ABORTED'});
+ redirect('wrong-frame');handlers.error({...frame,frameId:3,requestId:'wrong-frame',url:actual,error:'net::ERR_ABORTED'});
+ redirect('wrong-document');handlers.error({...frame,documentId:'doc-b',requestId:'wrong-document',url:actual,error:'net::ERR_ABORTED'});
+ redirect('private','https://cdn.example.net/photo.jpg?token=secret');handlers.error({...frame,requestId:'private',url:dest,error:'net::ERR_ABORTED'});
+ await message({type:'get'});assert.equal(notices.length,1);
+ // No pause for ordinary upstream errors; 3 paired 509s pause only tab 8.
+ redirect('upstream');handlers.completed({...frame,requestId:'upstream',url:dest,statusCode:502});
+ for(let i=0;i<2;i++){redirect('capacity-'+i);handlers.completed({...frame,requestId:'capacity-'+i,url:dest,statusCode:509});}
+ r=await message({type:'get',tabId:8});assert.equal(r.proxyPaused,false);
+ redirect('capacity-2');handlers.headers({...frame,requestId:'capacity-2',url:dest,statusCode:509,responseHeaders:[]});handlers.error({...frame,requestId:'capacity-2',url:dest,error:'net::ERR_BLOCKED_BY_ORB'});
+ r=await message({type:'get',tabId:8});assert.equal(r.proxyPaused,true);assert.equal(r.stats.proxyPauses,1);
+ const pause=sessionRules.find(x=>x.priority===90);assert.equal(pause.action.type,'allow');assert.equal(pause.condition.tabIds[0],8);assert.equal(pause.condition.resourceTypes[0],'image');assert.equal(pause.condition.excludedRequestDomains[0],'example.com');
+ assert.equal((await message({type:'get',tabId:9})).proxyPaused,false);
+ redirect('capacity-3');handlers.completed({...frame,requestId:'capacity-3',url:dest,statusCode:509});
+ assert.equal((await message({type:'get',tabId:8})).stats.proxyPauses,1);
+ const network=await pageMessage({type:'allow',url:actual,fallback:true,fromNetwork:true});assert.equal(network.ok,true);assert.equal((await message({type:'get'})).stats.networkFallback,1);
+ handlers.updated(8,{status:'loading'});assert.equal((await message({type:'get',tabId:8})).proxyPaused,false);
+ for(let i=0;i<3;i++)redirect('old-'+i);handlers.updated(8,{status:'loading'});for(let i=0;i<3;i++)handlers.completed({...frame,requestId:'old-'+i,url:dest,statusCode:509});assert.equal((await message({type:'get',tabId:8})).proxyPaused,false);
+ console.log('Correlated frame recovery, private bypass, capacity pause, navigation reset: OK');
  r=await message({type:'save',settings:{enabled:true,mode:'block',preserve:true,click:true}});assert.equal(r.ok,true);assert.equal(dynamicRules.length,1);
  console.log('Background image diagnostics and save through messaging (mocked WebExtensions): OK');
 })().catch(e=>{console.error(e);process.exitCode=1;});

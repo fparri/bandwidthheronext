@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FeatherTrim",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Browse lighter with self-hosted image compression, resource blocking and HTML Lite.",
   "minimum_chrome_version": "120",
   "icons": {

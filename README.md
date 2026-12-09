@@ -4,7 +4,7 @@
 
 Save mobile data and make browsing lighter. FeatherTrim is a free, open-source browser extension that compresses eligible public images through your own PHP server or blocks selected resources before downloading them.
 
-**Version 0.8.0 · Beta · English interface · GPL-3.0-or-later**
+**Version 0.8.1 · Beta · English interface · GPL-3.0-or-later**
 
 ## What you can do
 
@@ -16,7 +16,7 @@ Save mobile data and make browsing lighter. FeatherTrim is a free, open-source b
 
 ## Get started
 
-1. Download the versioned artifact (`feathertrim-<version>.zip`) from GitHub Actions, or the individual browser ZIP from the project's release. Extract the browser ZIP matching your browser (for example, `feathertrim-chromium-0.8.0.zip`).
+1. Download the versioned artifact (`feathertrim-<version>.zip`) from GitHub Actions, or the individual browser ZIP from the project's release. Extract the browser ZIP matching your browser (for example, `feathertrim-chromium-0.8.1.zip`).
 2. **Chrome / Edge / Brave:** open the browser's Extensions page, enable Developer mode, select **Load unpacked**, and choose the extracted folder.
 3. **Firefox 140+:** open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and choose `manifest.json`. A signed package is required for ordinary permanent installation. These ZIPs are unsigned beta builds.
 4. Open FeatherTrim in the toolbar. For compression or HTML Lite, configure your personal HTTPS PHP server: follow the [server setup guide](SERVER.md), enter the endpoint and access token in **Settings**, choose **Check connection**, and save. API 12 is required.
@@ -39,20 +39,26 @@ Save mobile data and make browsing lighter. FeatherTrim is a free, open-source b
 
 The popup uses four image mode controls; change coverage in **Settings**. It shows saved image payload bytes, percentage, compressed images and observed blocked redirects. It is not a mobile billing meter: network overhead, unknown blocked bytes and HTML Lite traffic are not included in image savings. Some images may already be compressed or may not be eligible. Reset clears counters, not settings or the browser cache.
 
+## If an image does not load
+
+Compress and Grayscale attempt to recover the original image when a tracked request fails or is cancelled. Only the affected image candidate is retried; working images and ordinary unstarted lazy images are left alone. Some browsers or pages may still prevent recovery. If images are missing, try Standard coverage or pause data saving for the site, then reload.
+
+If the proxy returns three capacity-related errors (429, 503 or 509) within 30 seconds in one tab, FeatherTrim stops redirecting that tab's images to the proxy until navigation or a settings change. Existing requests can still finish. The popup reports the temporary pause; other tabs and optional media/font blocking are unaffected. Check your hosting limits if this recurs.
+
 ## No image storage on the server
 
 Your server fetches and processes images on demand; FeatherTrim does not retain original or compressed images in a persistent server archive. The browser may reuse responses for up to one hour when the original server explicitly allows fresh reuse. Otherwise, each request that reaches PHP is processed again. No manual cache management is necessary. A tiny private counter protects your hosting from excessive requests (180 operations per minute by default). This is not a storage cache.
 
 ## Privacy and limitations
 
-FeatherTrim sends eligible image URLs to your own server, without forwarding site cookies or authorization headers. The hosting provider may record URLs in access logs. There is no project telemetry. Do not use compression or HTML Lite on confidential, authenticated or intranet sites. Prefer a list of public sites in Settings. Public URLs can still contain private information. FeatherTrim does not bypass site security policies or guarantee that every image can be processed. Images loaded through scripts, browser caches or service workers may not be intercepted. Compression consumes server CPU and upstream bandwidth.
+FeatherTrim sends eligible image URLs to your own server, without forwarding site cookies or authorization headers. The hosting provider may record URLs in access logs. There is no project telemetry. Short-lived request matching and recovery exceptions use image URLs in browser memory/session rules, never in the persistent statistics or anonymous report. Do not use compression or HTML Lite on confidential, authenticated or intranet sites. Prefer a list of public sites in Settings. Public URLs can still contain private information. FeatherTrim does not bypass site security policies or guarantee that every image can be processed. Images loaded through scripts, browser caches or service workers may not be intercepted. Compression consumes server CPU and upstream bandwidth.
 
 ## Updating
 
-Version 0.8.0 requires the matching API 12 PHP package and browser extension. Keep your private configuration and token. If your previous version has stored server images, turn FeatherTrim off and clear its server cache once **before** replacing the backend. Then follow the [server upgrade instructions](SERVER.md) to remove the obsolete files and update your private configuration. Keep your endpoint, access token, browser installation folder and browser settings. Reload the extension, use **Check connection**, confirm API 12 and turn data saving back on. If installing into a new browser profile, export and import your settings (the token and statistics are not included).
+Version 0.8.1 uses API 12. If your server already runs 0.8.0 (API 12), only the extension must be updated. Keep your private configuration and token. If your previous version has stored server images, turn FeatherTrim off and clear its server cache once **before** replacing the backend. Then follow the [server upgrade instructions](SERVER.md) to remove the obsolete files and update your private configuration. Keep your endpoint, access token, browser installation folder and browser settings. Reload the extension, use **Check connection**, confirm API 12 and turn data saving back on. If installing into a new browser profile, export and import your settings (the token and statistics are not included).
 
 ## Help and development
 
-Use **Diagnostics** in the popup for observed network errors and exclusion reasons, **Export anonymous report** for aggregate numeric counters, including exclusion reasons and observed redirect outcomes (no sites, URLs, request IDs, token, or settings lists), and **Image test** in Settings to test one public image independently. An unobserved outcome is not proof of failure: the browser may omit events or the request may still be in progress. Reset statistics before a controlled test; the new correlation counters start with 0.8.0. This is beta software; consult [test results](TEST-RESULTS.md) for what has actually been validated.
+Use **Diagnostics** in the popup for observed network errors and exclusion reasons, **Export anonymous report** for aggregate numeric counters, including exclusion reasons and observed redirect outcomes (no sites, URLs, request IDs, token, or settings lists), and **Image test** in Settings to test one public image independently. An unobserved outcome is not proof of failure: the browser may omit events or the request may still be in progress. Reset statistics before a controlled test. Request correlation was introduced in 0.8.0; the new network-triggered fallback and temporary proxy pause counters start with 0.8.1. This is beta software; consult [test results](TEST-RESULTS.md) for what has actually been validated.
 
 [Server setup](SERVER.md) · [Changelog](CHANGELOG.md) · [Development and release protocol](MASTER_PROMPT.md) · [Release gate and local benchmark](docs/RELEASE_GATE.md) · [License](LICENSE) · [Attribution](NOTICE.md)

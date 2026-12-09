@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1 — Image Reliability & Proxy Resilience (beta)
+
+- Add document/frame-targeted terminal-request recovery for eligible original candidates, including cancellations without a DOM error event. Completed broken images are also checked at document milestones. A visible stalled candidate with a matching terminal event can retry after three seconds; offscreen incomplete candidates are not forced. Keep responsive attributes and bounded per-element retries.
+- After three paired 429/503/509 proxy responses within 30 seconds in one tab, temporarily bypass image compression in that tab until navigation or settings change. Preserve proxy header/auth rules and optional media/font blocking; no global pause or new permission. Do not change server request limits.
+- Add numeric `networkFallback` and `proxyPauses` counters, popup status for a paused tab, and privacy disclosure of volatile request matching. Original URL matching state is bounded and not exported; clear on terminal/navigation/reset as applicable.
+- Keep Standard, Extended and Public CDNs; no URL grammar changes, site-specific exceptions, server image cache, adaptive classification, or compression algorithm changes. API 12 remains compatible with 0.8.0. PHP User-Agent version only.
+- Add deterministic DOM and worker regression tests plus native Chromium fixtures for aborted responsive gallery and 509 recovery/pause. Native browser execution and visual verification on Wikipedia remain open. No release gate is waived.
+
 ## 0.8.0 — Final Consolidation (beta)
 
 - API 12: update extension and backend together. Keep the existing private configuration and token.

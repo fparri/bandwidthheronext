@@ -1,10 +1,11 @@
 # FeatherTrim 1.0 release gate
 
-Status: open. The 0.8.0 (API 12) is a beta in feature freeze. Record exact candidate version, browser/version, PHP/version and anonymized results. Earlier CI success for parts of 0.7.0 is not a pass for this release. User 0.7.2 Unsplash observations include 16 compressed images in the accompanying 79.3% payload report (site association inferred from matching counts), one proxy HTTP 509 and one fallback. Wikipedia still had 21 redirects with no terminal outcome observed and path exclusions. These are not controlled benchmarks.
+Status: open. 0.8.1 (API 12) is a beta in feature freeze. Record exact candidate, browser/version, PHP/version and anonymized results. Wikipedia 0.8.0 on the Ferrovie dello Stato Italiane article had missing images in Extended/Public, with 35 cancelled redirects out of 54; Originals/Standard displayed all. Unsplash displayed all images in all four modes, with useful compression in Public CDNs (18 successes, six 509s and six fallbacks). These are not controlled benchmarks. 0.8.1 adds targeted recovery and a per-tab capacity pause; neither is validated on live pages yet. The missing-image regression blocks the release candidate.
 
 ## Automated and security checks
 
-- [ ] Complete GitHub Actions on the exact candidate (including native Chromium and responsive recovery, requestId correlation, PHP GD/DOM and packaging).
+- [ ] Complete GitHub Actions on the exact candidate (including native Chromium aborted responsive gallery, 509 burst and pause reset, requestId correlation, PHP GD/DOM and packaging).
+- [ ] On the exact Wikipedia article, compare Originals, Standard, Extended and authorized Public CDNs with the same viewport and cold cache. Scroll through the logo gallery and the previously missing photographs. All expected images must remain visible; inspect any recovery attempts rather than treating cancellations as automatically harmless. Repeat Unsplash Public CDNs and verify fallback visibility, including 509 pauses if observed.
 - [ ] Native Firefox 140+ temporary add-on: install the Firefox package, save each coverage, verify actual redirects, header stripping, opt-in and bypass, restore, browser restart, HTML Lite and layout.
 - [ ] Full PHP GD/DOM plus actual cURL over HTTPS to public permitted images on representative shared hosting. No upstream stubbing for this gate.
 - [ ] Review SSRF, DNS pinning, redirect validation, token boundary, error logs, permissions, rate limiter, HTML Lite and memory limits; resolve critical findings.

@@ -19,7 +19,7 @@ function config(): array {
     $c=array_replace($defaults,$c);foreach($defaults as $key=>$v)if(!is_int($c[$key])||$c[$key]<1)fail(503,'Invalid configuration');
     $contact=$c['user_agent_contact']??'';
     if(!is_string($contact)||strlen($contact)>180||preg_match('/[^\x20-\x7e]|[()]/',$contact))fail(503,'Invalid User-Agent contact');
-    $c['user_agent']='FeatherTrim/0.8.0'.($contact!==''?' ('.$contact.')':'');
+    $c['user_agent']='FeatherTrim/0.8.1'.($contact!==''?' ('.$contact.')':'');
     if(!array_key_exists('rate_dir',$c))$c['rate_dir']=sys_get_temp_dir().'/feathertrim-rate-'.hash('sha256',__DIR__.$c['token']);
     if(!is_string($c['rate_dir']))fail(503,'Invalid rate limiter directory');return $c;
 }
