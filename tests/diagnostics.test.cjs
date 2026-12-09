@@ -5,9 +5,9 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const handlers={};
 const on=name=>({addListener:fn=>{handlers[name]=fn;}});
-let rejectStorage=false;
+let rejectStorage=false,rejectStatsRead=false,rejectStatsWrite=false;
 const db={settings:{coverage:'extended',cdnDomains:['cdn.example.com'],enabled:true,mode:'compress',server:'https://example.com/feathertrim/index.php',token:'a'.repeat(64)}};
-const chrome={runtime:{getURL:p=>'chrome-extension://test/'+p,onInstalled:on('installed'),onStartup:on('startup'),onMessage:on('message')},tabs:{onRemoved:on('removed'),onUpdated:on('updated')},webRequest:{onBeforeRedirect:on('redirect'),onHeadersReceived:on('headers'),onCompleted:on('completed'),onErrorOccurred:on('error')},storage:{local:{get:async k=>({[k]:db[k]}),set:async o=>{if(rejectStorage&&o.settings)throw Error('Storage unavailable');Object.assign(db,o);}}}};
+const chrome={runtime:{getURL:p=>'chrome-extension://test/'+p,onInstalled:on('installed'),onStartup:on('startup'),onMessage:on('message')},tabs:{onRemoved:on('removed'),onUpdated:on('updated')},webRequest:{onBeforeRequest:on('before'),onBeforeRedirect:on('redirect'),onHeadersReceived:on('headers'),onCompleted:on('completed'),onErrorOccurred:on('error')},storage:{local:{get:async k=>{if(k==='stats'&&rejectStatsRead){rejectStatsRead=false;throw Error('Stats read unavailable');}return {[k]:db[k]};},set:async o=>{if(o.stats&&rejectStatsWrite){rejectStatsWrite=false;throw Error('Stats write unavailable');}if(rejectStorage&&o.settings)throw Error('Storage unavailable');Object.assign(db,o);}}}};
 let dynamicRules=[], sessionRules=[], rejectRegex=false;
 chrome.declarativeNetRequest={
  getDynamicRules:async()=>dynamicRules,
@@ -31,8 +31,9 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
  response=new Response(JSON.stringify({error:'Origin unavailable'}),{status:502});r=await message({type:'image-test',url});assert.equal(r.ok,false);assert.match(r.error,/HTTP 502/);
  response=new Response(new Uint8Array(101),{headers:{'X-FeatherTrim-Original':'1000','X-FeatherTrim-Result':'100','Content-Type':'image/webp'}});r=await message({type:'image-test',url});assert.equal(r.ok,false);assert.match(r.error,/size mismatch/);
  const proxy=lastFetch.url;
- handlers.redirect({redirectUrl:proxy});
- handlers.completed({url:proxy,statusCode:200,responseHeaders:[{name:'X-FeatherTrim-Original',value:'1000'},{name:'X-FeatherTrim-Result',value:'100'}]});
+ handlers.redirect({requestId:'paired',redirectUrl:proxy});
+ handlers.before({requestId:'paired',url:proxy});
+ handlers.completed({requestId:'paired',url:proxy,statusCode:200,responseHeaders:[{name:'X-FeatherTrim-Original',value:'1000'},{name:'X-FeatherTrim-Result',value:'100'}]});
  handlers.completed({url:proxy,statusCode:200,responseHeaders:[{name:'X-FeatherTrim-Original',value:'100'},{name:'X-FeatherTrim-Result',value:'100'}]});
  handlers.completed({url:proxy,statusCode:200,fromCache:true});
  handlers.completed({url:proxy,statusCode:401});
@@ -46,7 +47,23 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
  handlers.headers({requestId:'orb',url:proxy,statusCode:502,responseHeaders:[{name:'X-FeatherTrim-Error',value:'upstream-http-403'}]});
  handlers.error({requestId:'orb',url:proxy,error:'net::ERR_BLOCKED_BY_ORB'});
  handlers.completed({requestId:'success',url:proxy,statusCode:200,responseHeaders:[{name:'X-FeatherTrim-Original',value:'1000'},{name:'X-FeatherTrim-Result',value:'100'},{name:'X-FeatherTrim-Reason',value:'compressed'}]});
- r=await message({type:'get'});assert.equal(r.stats.lastHttp,200);assert.equal(r.stats.lastErrorHttp,502);assert.equal(r.stats.lastErrorReason,'upstream-http-403');assert.equal(r.stats.lastNetworkError,'net::ERR_BLOCKED_BY_ORB');assert.equal(r.stats.errors,5);
+ r=await message({type:'get'});assert.equal(r.stats.lastHttp,200);assert.equal(r.stats.lastErrorHttp,502);assert.equal(r.stats.lastErrorReason,'upstream-http-403');assert.equal(r.stats.lastNetworkError,'net::ERR_BLOCKED_BY_ORB');assert.equal(r.stats.errors,5);assert.equal(r.stats.trackedRedirects,1);assert.equal(r.stats.settledRedirects,1);assert.equal(r.stats.proxyStarts,1);assert.equal(r.stats.excludedParameters,1);
+ handlers.redirect({requestId:'cancel',redirectUrl:proxy});handlers.error({requestId:'cancel',url:'https://cdn.example.net/photo.jpg',error:'net::ERR_ABORTED'});
+ handlers.redirect({requestId:'other',redirectUrl:proxy});handlers.completed({requestId:'other',url:'https://cdn.example.net/photo.jpg',statusCode:200,tabId:1});
+ handlers.redirect({requestId:'pending',redirectUrl:proxy});
+ handlers.redirect({requestId:'proxy-cancel',redirectUrl:proxy});handlers.error({requestId:'proxy-cancel',url:proxy,error:'NS_BINDING_ABORTED'});
+ r=await message({type:'get'});assert.equal(r.stats.trackedRedirects,5);assert.equal(r.stats.settledRedirects,4);assert.equal(r.stats.otherRedirectOutcomes,2);assert.equal(r.stats.cancelled,2);assert.equal(r.stats.errors,5);assert.equal(r.stats.unpairedProxyOutcomes,9);
+ assert.equal(vm.runInContext('FeatherTrim.anonymousStats({trackedRedirects:5,settledRedirects:4}).unobservedRedirects',ctx),1);
+ handlers.redirect({requestId:'hosting-limit',redirectUrl:proxy});handlers.headers({requestId:'hosting-limit',url:proxy,statusCode:509,responseHeaders:[]});handlers.error({requestId:'hosting-limit',url:proxy,error:'net::ERR_BLOCKED_BY_ORB'});
+ r=await message({type:'get'});assert.equal(r.stats.lastErrorHttp,509);assert.equal(r.stats.lastErrorReason,'http-509');assert.equal(r.stats.errors,6);assert.equal(r.stats.settledRedirects,5);
+ const anonReasons=vm.runInContext('FeatherTrim.anonymousStats({excludedSyntax:8,excludedEncoding:3,excludedParameters:24,requestId:"private",domains:["example.com"]})',ctx);assert.equal(anonReasons.excludedSyntax,8);assert.equal(anonReasons.excludedEncoding,3);assert.equal(anonReasons.excludedParameters,24);assert(!JSON.stringify(anonReasons).includes('private'));assert(!JSON.stringify(anonReasons).includes('example.com'));
+ const countBefore=r.stats.compressed;
+ const successEvent={url:proxy,statusCode:200,responseHeaders:[{name:'X-FeatherTrim-Original',value:'1000'},{name:'X-FeatherTrim-Result',value:'100'}]};
+ handlers.completed({...successEvent,requestId:'read-fail'});rejectStatsRead=true;
+ assert.equal((await message({type:'get'})).ok,false);assert.equal((await message({type:'get'})).stats.compressed,countBefore+1);
+ handlers.completed({...successEvent,requestId:'write-fail'});rejectStatsWrite=true;
+ assert.equal((await message({type:'get'})).ok,false);assert.equal((await message({type:'get'})).stats.compressed,countBefore+2);
+ rejectStatsWrite=true;assert.equal((await message({type:'reset'})).ok,false);assert.equal((await message({type:'get'})).stats.compressed,countBefore+2);
  await message({type:'reset'});r=await message({type:'get',tabId:1});assert.equal(r.domains.length,0);assert.equal(r.stats.attempted,0);assert.equal(r.stats.original,0);assert.equal(r.stats.errors,0);
  response=new Response('x'.repeat(1000001));r=await message({type:'check'});assert.equal(r.ok,false);assert.match(r.error,/Response too large/);
  const baseline={...db.settings};

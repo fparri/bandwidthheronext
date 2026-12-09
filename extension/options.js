@@ -24,8 +24,8 @@ async function init(){
   $('form').addEventListener('submit',e=>{e.preventDefault();run($('save'),async()=>{const next=read();if(next.coverage==='public'&&state.coverage!=='public'&&!confirm('Allow broader queries on these CDNs? Use public image domains only.'))return;state=(await call('save',{settings:next})).settings;render();status('Settings saved. Reload open pages.');});});
   function showConnection(r, connection){
     if(connection.server!==$('server').value.trim()||connection.token!==$('token').value.trim())return;
-    const ok=r.ready&&r.apiVersion===11&&r.rateLimiter;
-    status(`PHP ${r.php} · API ${r.apiVersion||'—'} · WebP ${r.webp?'OK':'missing'} · cURL ${r.curl?'OK':'missing'} · DOM ${r.dom?'OK':'missing'} · ${ok?`${r.requestsPerMinute} requests/min. Ready.`:r.apiVersion!==11?'Install the matching PHP package (API 11).':(r.rateError||'Check PHP modules and rate limiter.')}`,!ok,'diagnostics');
+    const ok=r.ready&&r.apiVersion===12&&r.rateLimiter;
+    status(`PHP ${r.php} · API ${r.apiVersion||'—'} · WebP ${r.webp?'OK':'missing'} · cURL ${r.curl?'OK':'missing'} · DOM ${r.dom?'OK':'missing'} · ${ok?`${r.requestsPerMinute} requests/min. Ready.`:r.apiVersion!==12?'Install the matching PHP package (API 12).':(r.rateError||'Check PHP modules and rate limiter.')}`,!ok,'diagnostics');
   }
   $('check').addEventListener('click',()=>run($('check'),async()=>{
     status('Checking…',false,'diagnostics');const connection=read();showConnection(await call('check',{settings:connection}),connection);

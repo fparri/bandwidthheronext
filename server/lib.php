@@ -21,10 +21,10 @@ function validateUrl(string $url, ?string $imageScope=null): array {
 function validateImageUrl(string $url,array $p,string $scope): void {
     if(!in_array($scope,['standard','extended','public'],true))fail(400,'Invalid image coverage');
     $path=$p['path']??'';$host=strtolower($p['host']??'');
-    if(!preg_match('~^/[a-z0-9._%+!,;=:/()\x7e-]+$~iD',$path))fail(400,'Image path not allowed');
-    // Allow only unambiguous ASCII escapes (space, slash, colon, parentheses) and high
+    if(!preg_match('~^/[a-z0-9._%+!,;=:/()\x27\x7e-]+$~iD',$path))fail(400,'Image path not allowed');
+    // Allow only unambiguous ASCII escapes (space, slash, colon, parentheses, apostrophe, comma, exclamation) and high
     // octets. Decode once for security checks, never for the outgoing URL.
-    if(preg_match('/%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-7a-e]|[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)/i',$path))fail(400,'Path encoding not allowed');
+    if(preg_match('/%(?:[014567][0-9a-f]|3[0-9b-f]|2[2-6abde]|[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)/i',$path))fail(400,'Path encoding not allowed');
     $decoded=rawurldecode($path);
     if(preg_match('~(?:^|[/; ])(?:private|secure|auth|oauth|login|account|session|token|signed|download-token|favicon[^/]*|pixel[^/]*|cleardot[^/]*|collect|pagead|generate_204|log204|\.\.)(?:[/; ]|$)|\.(?:svgz?|ico)$|(?:token|signature|session|auth|password|credential|secret|jwt|sig|key)=~iD',$decoded)||preg_match('/(?:^|\.)(?:google-analytics\.com|doubleclick\.net)$/D',$host))fail(400,'Restricted path, tracking or excluded format');
     // Only the outer URL is fetched. Do not follow an embedded URI as a
@@ -135,15 +135,33 @@ function browserMaxAge(array $headers,int $now,int $responseDelay=0): int {
     }else return 0;
     return (int)max(0,min(3600,$ttl-$age));
 }
-function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.7.2'): array {
+// Keep only metadata needed by the proxy. The budget includes interim headers
+// and trailers; trailers cannot override cache or redirect policy.
+function collectOriginHeader(array &$state,string $line): int {
+    $n=strlen($line);$state['bytes']+=$n;
+    if($state['bytes']>65536){$state['invalid']=true;return 0;}
+    if(str_starts_with($line,'HTTP/')){$state['headers']=[];$state['complete']=false;return $n;}
+    if(trim($line)===''){$state['complete']=true;return $n;}
+    if($state['complete'])return $n;
+    $i=strpos($line,':');if($i===false)return $n;
+    $key=strtolower(trim(substr($line,0,$i)));
+    if(!in_array($key,['location','content-type','cache-control','date','age','expires','vary','pragma','set-cookie'],true))return $n;
+    if($key==='set-cookie'){$state['headers'][$key]='1';return $n;}
+    if(in_array($key,['location','content-type'],true)&&isset($state['headers'][$key])){$state['invalid']=true;return 0;}
+    $value=trim(substr($line,$i+1));
+    $state['headers'][$key]=isset($state['headers'][$key])?$state['headers'][$key].', '.$value:$value;
+    return $n;
+}
+function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.8.0'): array {
     if(!extension_loaded('curl'))fail(503,'cURL unavailable');
     for($hop=0;$hop<=2;$hop++) {
         [$p,$host]=validateUrl($url,$imageScope);$ip=resolvedIp($host);$port=$p['scheme']==='https'?443:80;
-        $pin=str_contains($ip,':')?'['.$ip.']':$ip;$body='';$location=null;$type='';$limit=false;$headers=[];
+        $pin=str_contains($ip,':')?'['.$ip.']':$ip;$body='';$limit=false;$headerState=['bytes'=>0,'invalid'=>false,'complete'=>false,'headers'=>[]];
         $ch=curl_init($url);
-        curl_setopt_array($ch,[CURLOPT_RESOLVE=>["$host:$port:$pin"],CURLOPT_PROXY=>'',CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTP|CURLPROTO_HTTPS,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_ENCODING=>'',CURLOPT_USERAGENT=>$userAgent,CURLOPT_HTTPHEADER=>['Accept: '.$accept],CURLOPT_HEADERFUNCTION=>function($ch,$line)use(&$location,&$type,&$headers){if(str_starts_with($line,'HTTP/')){$location=null;$type='';$headers=[];}$n=strpos($line,':');if($n!==false){$key=strtolower(trim(substr($line,0,$n)));$value=trim(substr($line,$n+1));$headers[$key]=isset($headers[$key])?$headers[$key].', '.$value:$value;if($key==='location')$location=$value;if($key==='content-type')$type=strtolower(trim(explode(';',$value)[0]));}return strlen($line);},CURLOPT_WRITEFUNCTION=>function($ch,$chunk)use(&$body,&$limit,$max){if(strlen($body)+strlen($chunk)>$max){$limit=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
+        curl_setopt_array($ch,[CURLOPT_RESOLVE=>["$host:$port:$pin"],CURLOPT_PROXY=>'',CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTP|CURLPROTO_HTTPS,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_ENCODING=>'',CURLOPT_USERAGENT=>$userAgent,CURLOPT_HTTPHEADER=>['Accept: '.$accept],CURLOPT_HEADERFUNCTION=>function($ch,$line)use(&$headerState){return collectOriginHeader($headerState,$line);},CURLOPT_WRITEFUNCTION=>function($ch,$chunk)use(&$body,&$limit,$max){if(strlen($body)+strlen($chunk)>$max){$limit=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
         $start=time();$ok=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
-        if($limit)fail(413,'Resource too large');if($ok===false)fail(502,'Origin unreachable','upstream-network');
+        if($headerState['invalid'])fail(502,'Invalid or oversized origin headers','upstream-headers');if($limit)fail(413,'Resource too large');if($ok===false)fail(502,'Origin unreachable','upstream-network');
+        $headers=$headerState['headers'];$location=$headers['location']??null;$type=strtolower(trim(explode(';',$headers['content-type']??'')[0]));
         if(in_array($status,[301,302,303,307,308],true)&&$location&&$hop<2){
             $next=redirectTarget($url,$location);
             // Broader query consent does not extend to an unrelated redirect host.

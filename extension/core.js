@@ -3,7 +3,7 @@
 const FeatherTrim = (() => {
   const defaults = {enabled:false, mode:'compress', profile:'balanced', quality:65, maxSide:1920, preserve:true, click:true, media:false, fonts:false, server:'', token:'', excluded:[], only:[], coverage:'extended', cdnDomains:[], grayDisplay:true};
   const profiles = {light:[85,2560], balanced:[65,1920], saving:[45,1280], extreme:[25,800]};
-  const empty = {original:0, received:0, compressed:0, unchanged:0, blocked:0, html:0, htmlOriginal:0, htmlResult:0, attempted:0, errors:0, cached:0, fallback:0, missingHeaders:0, skipped:0, direct:0, originalCache:0, rateLimited:0, tooLarge:0, unchangedFormat:0, csp:0, lastHttp:0, lastNetworkError:'',lastReason:'',lastErrorHttp:0,lastErrorReason:''};
+  const empty = {original:0, received:0, compressed:0, unchanged:0, blocked:0, html:0, htmlOriginal:0, htmlResult:0, attempted:0, trackedRedirects:0, settledRedirects:0, otherRedirectOutcomes:0, cancelled:0, proxyStarts:0, unpairedProxyOutcomes:0, excludedLength:0, excludedInvalid:0, excludedAuthority:0, excludedSensitivePath:0, excludedEncoding:0, excludedFormat:0, excludedStandard:0, excludedSyntax:0, excludedParameters:0, excludedSensitiveQuery:0, errors:0, cached:0, fallback:0, missingHeaders:0, skipped:0, direct:0, originalCache:0, rateLimited:0, tooLarge:0, unchangedFormat:0, csp:0, lastHttp:0, lastNetworkError:'',lastReason:'',lastErrorHttp:0,lastErrorReason:''};
   const host = s => {try {return new URL(s).hostname.toLowerCase();} catch {return '';}};
   const domain = s => /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(s) && s.includes('.') && !s.includes('..');
   const list = a => [...new Set((Array.isArray(a)?a:[]).map(x=>String(x).trim().toLowerCase()).filter(domain))].slice(0,200);
@@ -51,8 +51,8 @@ const FeatherTrim = (() => {
   const provenanceSources=['[a-z]{2,3}\\.wikipedia\\.org','commons\\.wikimedia\\.org'];
   const provenance=provenanceSources.map(source=>'^https://[a-z]+\\.wikimedia\\.org/[^?#]+\\?utm_source='+source+'&utm_campaign=parser&utm_content=thumbnail$');
   const provenanceRE=provenance.map(p=>new RegExp(p,'i'));
-  // RFC 3986: preserve the original escaped path. Permit space, colon and
-  // slash and parenthesis escapes (CDN transformations and file names), plus high
+  // RFC 3986: preserve the original escaped path. Permit space, colon, slash, parentheses, apostrophe, comma and exclamation
+  // escapes (CDN transformations and file names), plus high
   // octets (as before). Reject encoded ASCII aliases, ambiguous delimiters and malformed
   // escapes before redirecting. Never decode the request sent to the origin.
   const sep='(?:/|%2f|;|%20)';
@@ -71,11 +71,11 @@ const FeatherTrim = (() => {
       '^https?://[^/]+/[^?]*'+nested+'[^/%?]*(?::|%3a)'
     ],
     'path-encoding':[
-      '^[^?]*%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-7a-e])',
+      '^[^?]*%(?:[014567][0-9a-f]|3[0-9b-f]|2[2-6abde])',
       '^[^?]*%(?:[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)',
       '^https?://[^/]+/[^?]*(?:&|[\\\\<>])',
       '^[^?]*'+sep+'\\.\\.(?:'+sep+'|[?]|$)',
-      '^https?://[^/]+/[^?#]*[^a-z0-9._~%+!,;=:/()?\\-]'
+      '^https?://[^/]+/[^?#]*[^a-z0-9._~%+!,;=:/()?\'\\-]'
     ],
     'tracking-format':[
       '\\.(?:svgz?|ico)(?:[?]|$)',
@@ -105,7 +105,7 @@ const FeatherTrim = (() => {
     return {scope:'extended',reason:''};
   }
   const imageScope=(...args)=>imageDecision(...args).scope;
-  const reasonLabel=reason=>/^error-upstream-http-[1-5][0-9]{2}$/.test(reason)?'Origin HTTP error '+reason.slice(-3):/^error-http-[1-5][0-9]{2}$/.test(reason)?'Proxy HTTP error '+reason.slice(-3):({'url-length':'URL too long','url-invalid':'Invalid URL','url-authority':'Host or credentials','sensitive-path':'Sensitive path','path-encoding':'Disallowed encoding','tracking-format':'Tracking or excluded format','standard':'Standard coverage','query-syntax':'Query syntax','query-policy':'Disallowed parameters','sensitive-query':'Potentially sensitive query',direct:'Direct original',compressed:'Compressed',unchanged:'Unchanged',cached:'Cache',errors:'Proxy error',missingHeaders:'Missing headers'}[reason]||'Other');
+  const reasonLabel=reason=>/^error-upstream-http-[1-5][0-9]{2}$/.test(reason)?'Origin HTTP error '+reason.slice(-3):/^error-http-[1-5][0-9]{2}$/.test(reason)?'Proxy HTTP error '+reason.slice(-3):({'url-length':'URL too long','url-invalid':'Invalid URL','url-authority':'Host or credentials','sensitive-path':'Sensitive path','path-encoding':'Disallowed encoding','tracking-format':'Tracking or excluded format','standard':'Standard coverage','query-syntax':'Query syntax','query-policy':'Disallowed parameters','sensitive-query':'Potentially sensitive query',direct:'Direct original',cancelled:'Cancelled',compressed:'Compressed',unchanged:'Unchanged',cached:'Cache',errors:'Proxy error',missingHeaders:'Missing headers'}[reason]||'Other');
   // RE2 lacks lookahead, and a monolithic allowlist exceeds Chrome's 2 KiB
   // limit. A trie describes the complement of a finite dictionary. Each
   // short guard allows an invalid query to go straight to its origin.
@@ -148,8 +148,11 @@ const FeatherTrim = (() => {
     if(a==null||b==null||!/^\d+$/.test(String(a))||!/^\d+$/.test(String(b)))return null;
     a=Number(a);b=Number(b);return Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>0&&b>0&&b<=a?{original:a,received:b,compressed:Number(b<a),unchanged:Number(b===a)}:null;
   }
+  const exclusionCounters=Object.freeze({'url-length':'excludedLength','url-invalid':'excludedInvalid','url-authority':'excludedAuthority','sensitive-path':'excludedSensitivePath','path-encoding':'excludedEncoding','tracking-format':'excludedFormat',standard:'excludedStandard','query-syntax':'excludedSyntax','query-policy':'excludedParameters','sensitive-query':'excludedSensitiveQuery'});
   function anonymousStats(stats){
-    return Object.fromEntries(Object.keys(empty).filter(k=>typeof empty[k]==='number').map(k=>[k,Number.isSafeInteger(stats?.[k])&&stats[k]>=0?stats[k]:0]));
+    const result=Object.fromEntries(Object.keys(empty).filter(k=>typeof empty[k]==='number').map(k=>[k,Number.isSafeInteger(stats?.[k])&&stats[k]>=0?stats[k]:0]));
+    result.unobservedRedirects=Math.max(0,result.trackedRedirects-result.settledRedirects);
+    return result;
   }
   const httpRegex = '^https?://';
   function rules(s) {
@@ -181,6 +184,6 @@ const FeatherTrim = (() => {
     return out;
   }
   const bytes=n=>{let i=0;n=Math.max(0,Number(n)||0);while(n>=1000&&i<4){n/=1000;i++;}return `${new Intl.NumberFormat('en-US',{maximumFractionDigits:i?1:0}).format(n)} ${['B','KB','MB','GB','TB'][i]}`;};
-  return {defaults,profiles,empty,host,domain,list,matches,normalize,rules,esc,bytes,endpoint,imageRequest,imageScope,imageDecision,reasonLabel,imageSizes,anonymousStats,commonKeys,publicWords,localDomains};
+  return {defaults,profiles,empty,host,domain,list,matches,normalize,rules,esc,bytes,endpoint,imageRequest,imageScope,imageDecision,reasonLabel,imageSizes,anonymousStats,exclusionCounters,commonKeys,publicWords,localDomains};
 })();
 if(typeof module!=='undefined')module.exports=FeatherTrim;

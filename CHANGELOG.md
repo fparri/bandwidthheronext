@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — Final Consolidation (beta)
+
+- API 12: update extension and backend together. Keep the existing private configuration and token.
+- Path policy: allow encoded apostrophe, comma and exclamation mark plus raw apostrophe; keep delimiter/alias/double-encoding and sensitive-path restrictions. Exhaustive 256-byte path escape matrix across three coverage modes. No new CDN exceptions or query relaxation.
+- Correlate observed redirect attempts with terminal webRequest events using bounded, volatile request IDs. Separate starts, observed/unobserved outcomes, other destinations, explicit cancellations and unpaired proxy outcomes; unknown outcomes are not classified as failures. Preserve successful reason separately from HTTP errors, including 509 before ORB.
+- Export anonymous aggregate exclusion reason counters. Stats read/write failures retain pending increments; reset commits before discarding pending counters.
+- Bound origin response headers to 64 KiB per hop, retain only necessary metadata, reject duplicate Location/Content-Type, prevent trailers from overriding cache policy, and avoid retaining Set-Cookie values.
+- Add mock lifecycle, exclusion export, header collector and native regression checks; no changes to compression profiles, permissions, server image storage, primary popup layout, rate limits or other features. Firefox/native Chromium, real hosting and quantitative benchmark gates remain open.
+
 ## 0.7.2 — URL Compatibility (beta)
 
 - Permit encoded parentheses in public image paths, preserving the raw URL.

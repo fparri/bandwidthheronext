@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as temp:
             try: status,h,body=request('op=check');break
             except OSError:time.sleep(.1)
         else: raise RuntimeError('PHP did not start')
-        data=json.loads(body);assert status==200 and data['rateLimiter'] and data['rateError'] is None and data['apiVersion']==11 and 'webp' in data,(status,data)
+        data=json.loads(body);assert status==200 and data['rateLimiter'] and data['rateError'] is None and data['apiVersion']==12 and 'webp' in data,(status,data)
         assert h['Cache-Control']=='no-store' and not any('cache' in k.lower() for k in data)
         assert state.read_bytes()==b'' and request('op=check',False)[0]==401
         assert request('op=check',method='POST')[0]==405
@@ -99,5 +99,5 @@ with tempfile.TemporaryDirectory() as temp:
         assert request('op=check')[0]==200
         state.write_text('broken');code,_,body=request('op=check');data=json.loads(body);assert code==200 and not data['rateLimiter'] and not data['ready']
         assert image('https://cdn.example.com/photo.png','standard')[0]==503
-        print('HTTP API 11: auth, URL policies, browser-only cache headers, repeated fetch budget, no image files, rate limit and fail-closed state: OK (upstream fixture)')
+        print('HTTP API 12: auth, URL policies, browser-only cache headers, repeated fetch budget, no image files, rate limit and fail-closed state: OK (upstream fixture)')
     finally:proc.terminate();proc.wait(timeout=5)

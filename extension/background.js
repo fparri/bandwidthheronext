@@ -2,7 +2,7 @@
 if(typeof importScripts==='function')importScripts('core.js');
 const api=globalThis.browser||chrome;
 let queue=Promise.resolve();
-const serial=fn=>{const p=queue.then(fn);queue=p.catch(console.error);return p;};
+const serial=fn=>{const p=queue.then(fn);queue=p.catch(()=>console.warn('FeatherTrim background operation failed'));return p;};
 let currentSettings;
 const settings=async()=>currentSettings??=FeatherTrim.normalize((await api.storage.local.get('settings')).settings);
 let pending={},flushTimer=null;
@@ -12,6 +12,20 @@ const latestKeys=new Set(['lastHttp','lastNetworkError','lastReason','lastErrorH
 const tabDomains=new Map();
 // Error response metadata only; bounded and never persisted.
 const responseErrors=new Map();
+const redirects=new Map();
+const MAX_TRACKED=1024;
+function trackRedirect(d,prefix){
+ if(typeof d.requestId!=='string')return;
+ const previous=redirects.get(d.requestId);
+ if(!previous&&redirects.size>=MAX_TRACKED)redirects.delete(redirects.keys().next().value);
+ redirects.set(d.requestId,{prefix,count:(previous?.count||0)+1});
+}
+function settleRedirect(d,proxy){
+ const tracked=redirects.get(d.requestId);redirects.delete(d.requestId);
+ if(tracked)add({settledRedirects:tracked.count,...(!proxy?{otherRedirectOutcomes:tracked.count}:{})});
+ else if(proxy)add({unpairedProxyOutcomes:1});
+}
+const cancelledError=error=>['net::ERR_ABORTED','NS_BINDING_ABORTED','NS_ERROR_ABORT'].includes(error);
 function recordDomain(tabId,url,reason){
  if(!Number.isInteger(tabId)||tabId<0)return;
  const host=FeatherTrim.host(url);if(!FeatherTrim.domain(host))return;
@@ -30,15 +44,15 @@ const proxySource=url=>{const i=url.indexOf('&src=');return i<0?'':url.slice(i+5
 async function flushStats(){
  if(flushTimer!==null){clearTimeout(flushTimer);flushTimer=null;}
  if(!Object.keys(pending).length)return;
- const delta=pending;pending={};const s={...FeatherTrim.empty,...(await api.storage.local.get('stats')).stats};
- for(const [k,v] of Object.entries(delta))s[k]=latestKeys.has(k)?v:s[k]+v;
- try{await api.storage.local.set({stats:s});}catch(e){for(const [k,v] of Object.entries(delta))if(!latestKeys.has(k))pending[k]=(pending[k]||0)+v;throw e;}
+ const delta=pending;pending={};
+ try{const s={...FeatherTrim.empty,...(await api.storage.local.get('stats')).stats};for(const [k,v] of Object.entries(delta))s[k]=latestKeys.has(k)?v:s[k]+v;await api.storage.local.set({stats:s});}
+ catch(e){for(const [k,v] of Object.entries(delta))if(latestKeys.has(k)){if(!(k in pending))pending[k]=v;}else pending[k]=(pending[k]||0)+v;throw e;}
 }
 const stats=async()=>{await flushStats();return {...FeatherTrim.empty,...(await api.storage.local.get('stats')).stats};};
 function add(delta,lastHttp,reason,networkError){
  for(const [k,v] of Object.entries(delta))if(k in FeatherTrim.empty&&Number.isSafeInteger(v)&&v>=0)pending[k]=(pending[k]||0)+v;
  if(Number.isInteger(lastHttp)&&lastHttp>=0&&lastHttp<=599)pending.lastHttp=lastHttp;
- if(typeof reason==='string'&&/^[a-z0-9-]{1,40}$/.test(reason))pending.lastReason=reason;
+ if(!delta.errors&&typeof reason==='string'&&/^[a-z0-9-]{1,40}$/.test(reason))pending.lastReason=reason;
  if(delta.errors){pending.lastErrorHttp=Number.isInteger(lastHttp)?lastHttp:0;pending.lastErrorReason=typeof reason==='string'&&/^[a-z0-9-]{1,40}$/.test(reason)?reason:'network-error';}
  if(typeof networkError==='string')pending.lastNetworkError=/^(?:net::ERR_[A-Z0-9_]+|NS_ERROR_[A-Z0-9_]+|NS_BINDING_[A-Z0-9_]+)$/.test(networkError)?networkError:'network-error';
  if(flushTimer===null)flushTimer=setTimeout(()=>{serial(flushStats);},250);
@@ -90,7 +104,7 @@ api.runtime.onMessage.addListener((m,sender,reply)=>{
    case 'get':return {settings:s,stats:await stats(),domains:domainSummary(m.tabId)};
    case 'page':{const h=FeatherTrim.host(sender.url);return {active:s.enabled&&!FeatherTrim.matches(h,[...s.excluded,...FeatherTrim.localDomains,FeatherTrim.host(s.server)])&&(!s.only.length||FeatherTrim.matches(h,s.only)),mode:s.mode,coverage:s.coverage,cdnDomains:s.cdnDomains,grayDisplay:s.grayDisplay,preserve:s.preserve,click:s.click,proxyHost:FeatherTrim.host(s.server),proxyReady:!!(s.server&&s.token),excluded:[...s.excluded,...FeatherTrim.localDomains]};}
    case 'save':{const next=FeatherTrim.normalize(m.settings);await apply(next);try{await clearOverrides();await api.storage.local.set({settings:next});}catch(e){try{await apply(s);}catch{throw Error('Settings rollback failed. Disable and reload the extension.');}throw Error('Settings not saved; previous rules restored.');}currentSettings=next;return {settings:next};}
-   case 'reset':if(flushTimer!==null)clearTimeout(flushTimer);flushTimer=null;pending={};tabDomains.clear();responseErrors.clear();await api.storage.local.set({stats:{...FeatherTrim.empty}});return {};
+   case 'reset':await api.storage.local.set({stats:{...FeatherTrim.empty}});if(flushTimer!==null)clearTimeout(flushTimer);flushTimer=null;pending={};tabDomains.clear();responseErrors.clear();redirects.clear();return {};
    case 'allow':if(!page||typeof m.url!=='string')throw Error('Page context and URL required');if(!s.enabled)throw Error('Data saving is paused');const origin=FeatherTrim.host(sender.url),source=FeatherTrim.host(m.url);const exclusions=[...s.excluded,...FeatherTrim.localDomains,FeatherTrim.host(s.server)];if(FeatherTrim.matches(origin,exclusions)||FeatherTrim.matches(source,exclusions)||s.only.length&&!FeatherTrim.matches(origin,s.only))throw Error('Site excluded');if(m.fallback===true){if(!['compress','gray'].includes(s.mode)||!s.server||!s.token||!FeatherTrim.imageScope(m.url,s.coverage,s.cdnDomains))throw Error('Fallback not applicable');}else if(s.mode!=='block')throw Error('Restore not applicable');await allow(sender.tab.id,m.url);if(m.fallback===true)add({fallback:1});return {};
    case 'csp':if(page&&s.enabled&&['compress','gray'].includes(s.mode))add({csp:1});return {};
    case 'image-test':return await imageTest(m.settings?FeatherTrim.normalize(m.settings):s,m.url);
@@ -102,10 +116,12 @@ api.runtime.onMessage.addListener((m,sender,reply)=>{
 });
 const filter={urls:['http://*/*','https://*/*'],types:['image']};
 const isProxy=(s,url)=>!!s.server&&typeof url==='string'&&url.startsWith(s.server+'?op=image&');
+const proxyEvent=(s,d)=>isProxy(s,d.url)||!!(redirects.get(d.requestId)&&d.url?.startsWith(redirects.get(d.requestId).prefix));
 api.webRequest.onBeforeRedirect.addListener(d=>{
  if(d.redirectUrl===api.runtime.getURL('placeholder.svg')||d.redirectUrl===api.runtime.getURL('blank.svg'))serial(()=>add({blocked:1}));
- else serial(async()=>{if(isProxy(await settings(),d.redirectUrl))await add({attempted:1});});
+ else serial(async()=>{const s=await settings();if(isProxy(s,d.redirectUrl)){trackRedirect(d,s.server+'?op=image&');add({attempted:1,trackedRedirects:1});}});
 },filter);
+api.webRequest.onBeforeRequest.addListener(d=>{if(!d.url?.includes('/index.php?op=image&'))return;serial(async()=>{if(proxyEvent(await settings(),d))add({proxyStarts:1});});},filter);
 function inScope(s,d){
  if(!s.enabled||!['compress','gray'].includes(s.mode)||!s.server||!s.token||d.tabId<0||d.method&&d.method!=='GET')return false;
  const initiator=FeatherTrim.host(d.initiator||d.documentUrl||d.originUrl||'');
@@ -114,7 +130,7 @@ function inScope(s,d){
 }
 api.webRequest.onHeadersReceived.addListener(d=>{
  if(d.statusCode<400)return;
- serial(async()=>{if(!isProxy(await settings(),d.url))return;
+ serial(async()=>{if(!proxyEvent(await settings(),d))return;
   const reason=(d.responseHeaders||[]).find(h=>h.name.toLowerCase()==='x-feathertrim-error')?.value;
   if(responseErrors.size>=256)responseErrors.delete(responseErrors.keys().next().value);
   responseErrors.set(d.requestId,{status:d.statusCode,reason});
@@ -124,10 +140,12 @@ api.webRequest.onCompleted.addListener(d=>{
  serial(async()=>{
   const s=await settings();
   const observedError=responseErrors.get(d.requestId);responseErrors.delete(d.requestId);
-  if(!isProxy(s,d.url)){
+  const proxy=proxyEvent(s,d);settleRedirect(d,proxy);
+  if(!proxy){
     if(inScope(s,d)){
       const decision=FeatherTrim.imageDecision(d.url,s.coverage,s.cdnDomains);
-      add({[decision.scope?'direct':'skipped']:1,...(d.fromCache?{originalCache:1}:{})});
+      const counter=FeatherTrim.exclusionCounters[decision.reason];
+      add({[decision.scope?'direct':'skipped']:1,...(!decision.scope&&counter?{[counter]:1}:{}),...(d.fromCache?{originalCache:1}:{})});
       recordDomain(d.tabId,d.url,decision.scope?'direct':decision.reason);
     }
     return;
@@ -144,4 +162,13 @@ api.webRequest.onCompleted.addListener(d=>{
   add({...sizes,...(sizes.unchanged&&reason!=='no-gain'?{unchangedFormat:1}:{})},d.statusCode,reason);
  });
 },filter,['responseHeaders']);
-api.webRequest.onErrorOccurred.addListener(d=>{serial(async()=>{const observed=responseErrors.get(d.requestId);responseErrors.delete(d.requestId);if(isProxy(await settings(),d.url)){const reason=observed?.reason||'network-error';recordDomain(d.tabId,proxySource(d.url),/^((upstream-)?http-[1-5][0-9]{2})$/.test(reason)?'error-'+reason:'errors');const status=observed?.status||0;add({errors:1,...(status===429?{rateLimited:1}:{}),...(status===413?{tooLarge:1}:{})},status,reason,d.error);}});},filter);
+api.webRequest.onErrorOccurred.addListener(d=>{serial(async()=>{
+ const observed=responseErrors.get(d.requestId);responseErrors.delete(d.requestId);
+ const proxy=proxyEvent(await settings(),d),tracked=redirects.has(d.requestId);
+ settleRedirect(d,proxy);
+ if(!proxy&&!tracked)return;
+ if(!observed&&cancelledError(d.error)){add({cancelled:1});recordDomain(d.tabId,proxy?proxySource(d.url):d.url,'cancelled');return;}
+ if(!proxy)return; // A terminal event on another URL is not a proxy failure.
+ const reason=observed?.reason||(observed?.status?'http-'+observed.status:'network-error');recordDomain(d.tabId,proxySource(d.url),/^((upstream-)?http-[1-5][0-9]{2})$/.test(reason)?'error-'+reason:'errors');
+ const status=observed?.status||0;add({errors:1,...(status===429?{rateLimited:1}:{}),...(status===413?{tooLarge:1}:{})},status,reason,d.error);
+ });},filter);

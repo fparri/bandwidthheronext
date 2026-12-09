@@ -4,7 +4,7 @@
 
 Save mobile data and make browsing lighter. FeatherTrim is a free, open-source browser extension that compresses eligible public images through your own PHP server or blocks selected resources before downloading them.
 
-**Version 0.7.2 · Beta · English interface · GPL-3.0-or-later**
+**Version 0.8.0 · Beta · English interface · GPL-3.0-or-later**
 
 ## What you can do
 
@@ -16,10 +16,10 @@ Save mobile data and make browsing lighter. FeatherTrim is a free, open-source b
 
 ## Get started
 
-1. Download the versioned artifact (`feathertrim-<version>.zip`) from GitHub Actions, or the individual browser ZIP from the project's release. Extract the browser ZIP matching your browser (for example, `feathertrim-chromium-0.7.2.zip`).
+1. Download the versioned artifact (`feathertrim-<version>.zip`) from GitHub Actions, or the individual browser ZIP from the project's release. Extract the browser ZIP matching your browser (for example, `feathertrim-chromium-0.8.0.zip`).
 2. **Chrome / Edge / Brave:** open the browser's Extensions page, enable Developer mode, select **Load unpacked**, and choose the extracted folder.
 3. **Firefox 140+:** open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and choose `manifest.json`. A signed package is required for ordinary permanent installation. These ZIPs are unsigned beta builds.
-4. Open FeatherTrim in the toolbar. For compression or HTML Lite, configure your personal HTTPS PHP server: follow the [server setup guide](SERVER.md), enter the endpoint and access token in **Settings**, choose **Check connection**, and save. API 11 is required.
+4. Open FeatherTrim in the toolbar. For compression or HTML Lite, configure your personal HTTPS PHP server: follow the [server setup guide](SERVER.md), enter the endpoint and access token in **Settings**, choose **Check connection**, and save. API 12 is required.
 5. Turn FeatherTrim **On** and reload a public website. Start with **Compress**, **Balanced** and **Extended**. Blocking works without a server.
 
 ## Choose how much to save
@@ -49,10 +49,10 @@ FeatherTrim sends eligible image URLs to your own server, without forwarding sit
 
 ## Updating
 
-Version 0.7.2 requires the matching API 11 PHP package and browser extension. Keep your private configuration and token. If your previous version has stored server images, turn FeatherTrim off and clear its server cache once **before** replacing the backend. Then follow the [server upgrade instructions](SERVER.md) to remove the obsolete files and update your private configuration. Keep your endpoint, access token, browser installation folder and browser settings. Reload the extension, use **Check connection**, confirm API 11 and turn data saving back on. If installing into a new browser profile, export and import your settings (the token and statistics are not included).
+Version 0.8.0 requires the matching API 12 PHP package and browser extension. Keep your private configuration and token. If your previous version has stored server images, turn FeatherTrim off and clear its server cache once **before** replacing the backend. Then follow the [server upgrade instructions](SERVER.md) to remove the obsolete files and update your private configuration. Keep your endpoint, access token, browser installation folder and browser settings. Reload the extension, use **Check connection**, confirm API 12 and turn data saving back on. If installing into a new browser profile, export and import your settings (the token and statistics are not included).
 
 ## Help and development
 
-Use **Diagnostics** in the popup for observed network errors and exclusion reasons, **Export anonymous report** for aggregate numeric counters (no sites, URLs, token, or settings lists), and **Image test** in Settings to test one public image independently. This is beta software; consult [test results](TEST-RESULTS.md) for what has actually been validated.
+Use **Diagnostics** in the popup for observed network errors and exclusion reasons, **Export anonymous report** for aggregate numeric counters, including exclusion reasons and observed redirect outcomes (no sites, URLs, request IDs, token, or settings lists), and **Image test** in Settings to test one public image independently. An unobserved outcome is not proof of failure: the browser may omit events or the request may still be in progress. Reset statistics before a controlled test; the new correlation counters start with 0.8.0. This is beta software; consult [test results](TEST-RESULTS.md) for what has actually been validated.
 
 [Server setup](SERVER.md) · [Changelog](CHANGELOG.md) · [Development and release protocol](MASTER_PROMPT.md) · [Release gate and local benchmark](docs/RELEASE_GATE.md) · [License](LICENSE) · [Attribution](NOTICE.md)

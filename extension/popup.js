@@ -10,12 +10,12 @@ function showStats(s) {
   $('bar').style.width = pct+'%';
   $('traffic').textContent = `${FeatherTrim.bytes(s.original)} original · ${FeatherTrim.bytes(s.received)} received`;
   for (const k of ['compressed','blocked']) $(k).textContent = s[k].toLocaleString('en-US');
-  const entries = [['Redirect attempts',s.attempted],['Excluded by policy',s.skipped],['Direct originals (incl. fallbacks)',s.direct],['Cached originals',s.originalCache],['Unchanged',s.unchanged],['Unchanged: limits/policy/format*',s.unchangedFormat],['Browser proxy cache',s.cached],['Proxy errors',s.errors],['Rate limit (429)',s.rateLimited],['Input too large (413)',s.tooLarge],['CSP violations observed',s.csp],['Missing headers',s.missingHeaders],['Fallback attempts',s.fallback],['Last HTTP',s.lastHttp||'—'],['Last PHP result',s.lastReason||'—'],['Last HTTP error',s.lastErrorHttp||'—'],['Last error reason',s.lastErrorReason||'—'],['Last network error',s.lastNetworkError||'—']];
+  const entries = [['Redirect attempts',s.attempted],['Tracked redirects (0.8+)',s.trackedRedirects],['Redirects with observed outcome',s.settledRedirects],['Redirects without observed outcome',Math.max(0,s.trackedRedirects-s.settledRedirects)],['Other redirect outcomes',s.otherRedirectOutcomes],['Proxy request starts',s.proxyStarts],['Unpaired proxy outcomes',s.unpairedProxyOutcomes],['Cancelled requests',s.cancelled],['Excluded by policy',s.skipped],['Direct originals (incl. fallbacks)',s.direct],['Cached originals',s.originalCache],['Unchanged',s.unchanged],['Unchanged: limits/policy/format*',s.unchangedFormat],['Browser proxy cache',s.cached],['Proxy errors',s.errors],['Rate limit (429)',s.rateLimited],['Input too large (413)',s.tooLarge],['CSP violations observed',s.csp],['Missing headers',s.missingHeaders],['Fallback attempts',s.fallback],['Last HTTP',s.lastHttp||'—'],['Last PHP result',s.lastReason||'—'],['Last HTTP error',s.lastErrorHttp||'—'],['Last error reason',s.lastErrorReason||'—'],['Last network error',s.lastNetworkError||'—']];
   $('imageStats').replaceChildren(...entries.flatMap(([label,value]) => {
     const dt=document.createElement('dt'), dd=document.createElement('dd');
     dt.textContent=label; dd.textContent=String(value); return [dt,dd];
   }));
-  $('htmlStats').textContent = `HTML Lite: ${s.html} pages · ${FeatherTrim.bytes(s.htmlOriginal)} source → ${FeatherTrim.bytes(s.htmlResult)} JSON before gzip. Diagnostic counters overlap. *Includes unchanged images with unknown reasons.`;
+  $('htmlStats').textContent = `HTML Lite: ${s.html} pages · ${FeatherTrim.bytes(s.htmlOriginal)} source → ${FeatherTrim.bytes(s.htmlResult)} JSON before gzip. Diagnostic counters overlap. Unobserved redirects include in-flight requests and gaps in browser events; not failures. *Unchanged includes unknown reasons.`;
 }
 function showDomains(domains=[]){
   const rows=domains.map(({host,reasons,total})=>{
@@ -72,7 +72,7 @@ async function init(){
   $('refreshDomains').addEventListener('click',()=>run($('refreshDomains'),refreshDomains));
   for(const k of controls)$(k).addEventListener('change',()=>save(k));
   $('mode').addEventListener('change',()=>save('mode'));
-  $('exportDiagnostics').addEventListener('click',()=>run($('exportDiagnostics'),async()=>{const r=await call('get');const data={version:api.runtime.getManifest().version,apiVersion:11,coverage:r.settings.coverage,mode:r.settings.mode,counters:FeatherTrim.anonymousStats(r.stats)};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='feathertrim-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}));
+  $('exportDiagnostics').addEventListener('click',()=>run($('exportDiagnostics'),async()=>{const r=await call('get');const data={version:api.runtime.getManifest().version,apiVersion:12,coverage:r.settings.coverage,mode:r.settings.mode,counters:FeatherTrim.anonymousStats(r.stats)};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='feathertrim-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}));
   $('reset').addEventListener('click',()=>{if(confirm('Reset counters? Browser cache and settings will be kept.'))run($('reset'),async()=>{await call('reset');showStats(FeatherTrim.empty);showDomains();});});
   $('restoreAll').addEventListener('click',()=>run($('restoreAll'),async()=>{await api.tabs.sendMessage(tab.id,{type:'restore-all'});status('Restore requested in reachable pages and frames.');}));
   $('reload').addEventListener('click',()=>run($('reload'),async()=>{await api.tabs.reload(tab.id);window.close();}));

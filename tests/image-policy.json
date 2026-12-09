@@ -671,8 +671,8 @@
   ],
   [
     "https://cdn.example.com/photo%27.jpg",
-    false,
-    false
+    true,
+    true
   ],
   [
     "https://cdn.example.com/photo%26.jpg",
@@ -696,6 +696,71 @@
   ],
   [
     "https://cdn.example.com/photo%5c.jpg",
+    false,
+    false
+  ],
+  [
+    "https://cdn.example.com/photo%21.jpg",
+    true,
+    true
+  ],
+  [
+    "https://cdn.example.com/photo%2C.jpg",
+    true,
+    true
+  ],
+  [
+    "https://cdn.example.com/photo's.jpg",
+    true,
+    true
+  ],
+  [
+    "https://cdn.example.com/photo%27%2c%21.jpg",
+    true,
+    true
+  ],
+  [
+    "https://cdn.example.com/photo%2B.jpg",
+    false,
+    false
+  ],
+  [
+    "https://cdn.example.com/photo%2527.jpg",
+    false,
+    false
+  ],
+  [
+    "https://cdn.example.com/photo%26.jpg",
+    false,
+    false
+  ],
+  [
+    "https://cdn.example.com/photo%3D.jpg",
+    false,
+    false
+  ],
+  [
+    "https://cdn.example.com/photo%40.jpg",
+    false,
+    false
+  ],
+  [
+    "https://cdn.example.com/photo%23.jpg",
+    false,
+    false
+  ],
+  [
+    "https://cdn.example.com/photo%2E%2E.jpg",
+    false,
+    false
+  ],
+  [
+    "https://cdn.example.com/private/photo%27.jpg",
+    false,
+    false
+  ],
+  [
+    "https://cdn.example.com/photo%27.jpg?token=abc",
     false,
     false
   ]

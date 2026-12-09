@@ -3,6 +3,15 @@ declare(strict_types=1);
 require __DIR__.'/../server/lib.php';require __DIR__.'/../server/rate.php';
 function check(bool $c,string $why): void {if(!$c)throw new RuntimeException($why);}
 foreach(['127.0.0.1','10.0.0.1','172.16.0.1','192.168.0.1','169.254.169.254','100.64.0.1','224.1.1.1','0.0.0.0','::1','::ffff:8.8.8.8','fc00::1','fe80::1','2002::1'] as $ip)check(!publicIp($ip),'IP should be denied '.$ip);
+// Test the exact header collector used by cURL, independently of the transport.
+$headerState=['bytes'=>0,'invalid'=>false,'complete'=>false,'headers'=>[]];
+foreach(["HTTP/1.1 100 Continue\r\n","Cache-Control: max-age=999\r\n","\r\n","HTTP/2 200\r\n","Content-Type: image/png\r\n","Set-Cookie: sensitive=example\r\n","X-Unused: ignored\r\n","Cache-Control: no-store\r\n","\r\n","Cache-Control: max-age=999\r\n"] as $line)check(collectOriginHeader($headerState,$line)===strlen($line),'header callback length');
+check($headerState['headers']===['content-type'=>'image/png','set-cookie'=>'1','cache-control'=>'no-store'],'header filtering, interim reset and trailer rejection');
+check(collectOriginHeader($headerState,str_repeat('x',65536))===0&&$headerState['invalid'],'aggregate header budget');
+$headerState=['bytes'=>0,'invalid'=>false,'complete'=>false,'headers'=>[]];
+collectOriginHeader($headerState,"Location: https://public.example.com/a\r\n");
+check(collectOriginHeader($headerState,"Location: https://other.example.com/b\r\n")===0&&$headerState['invalid'],'ambiguous redirect headers');
+echo "Origin header budget, metadata and trailers: OK\n";
 check(publicIp('8.8.8.8'),'public IPv4');check(publicIp('2606:4700:4700::1111'),'public IPv6');
 foreach(['http://127.0.0.1/a','https://a.local/a','https://a.com:443/a','https://a.com/a?token=x','https://x@a.com/a','file:///etc/passwd','https://a.com/a%0d','https://a.com/a#x','https://a.com\\a'] as $u){try{validateUrl($u);throw new RuntimeException('Unexpected URL acceptance '.$u);}catch(FeatherTrimError){}}
 check(validateUrl('https://cdn.example.com/a%20b.png')[1]==='cdn.example.com','public URL');

@@ -42,7 +42,7 @@ print('Coverage in Settings only; native mode radio group: OK')
 
 import json
 m=json.loads((root/'manifest.json').read_text())
-assert m['name']=='FeatherTrim' and m['version']=='0.7.2'
+assert m['name']=='FeatherTrim' and m['version']=='0.8.0'
 for name in ['popup','options','reader']:
     page=(root/f'{name}.html').read_text()
     assert 'lang="en"' in page
@@ -56,7 +56,7 @@ print('FeatherTrim branding, English language tags, icons and licensing: OK')
 # Visual controls remain accessible; no image-storage dashboard.
 options=(root/'options.html').read_text();popup=(root/'popup.html').read_text()
 assert not any(x in options for x in ('cachePanel','cacheUsage','Clear cache','id="purge"'))
-assert 'API 11' in (root/'options.js').read_text()
+assert 'API 12' in (root/'options.js').read_text()
 assert 'Browser proxy cache' in (root/'popup.js').read_text()
 assert 'aria-label="Reset statistics"' in popup and 'aria-label="Enable data saving"' in popup
 for area in ('extension','server','scripts','tests','.github'):
