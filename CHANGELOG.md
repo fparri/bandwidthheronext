@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 — Browser smoke cleanup (beta)
+- Fix intermittent ENOTEMPTY when removing the temporary Chromium profile after the browser exits, using bounded native filesystem retries.
+- Preserve the original test error if cleanup also fails; keep all CI assertions and mandatory gates.
+- API 9, cache v3, runtime behavior and versioned build artifact naming unchanged.
+
 ## 0.5.1 — Versioned build artifacts (beta)
 - The GitHub Actions artifact and the Chromium, Firefox and PHP ZIP filenames now use the release version read from the extension manifest automatically.
 - Clean stale generated archives, verify package names and hashes, preserve deterministic builds and all existing CI gates.

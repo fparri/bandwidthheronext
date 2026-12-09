@@ -9,7 +9,7 @@ API 9 · PHP 8.4+ · Beta. Use only a personal, authenticated endpoint. The serv
 3. Set `cache_dir` to a private absolute directory outside **all** web document roots. The directory must be writable by PHP and owned by the PHP user where ownership can be checked. Mode 0700 is enforced. PHP can create the directory; the default is `sys_get_temp_dir() . '/feathertrim-' . hash('sha256', __DIR__ . $token)`.
 4. In the extension, enter `https://your-domain.example/feathertrim/index.php` and the token, then **Check connection → Save settings**. The connection must report API 9 and required modules. Enable data saving and reload a public page.
 
-Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server's User-Agent is `FeatherTrim/0.5.1` with the optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
+Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server's User-Agent is `FeatherTrim/0.5.2` with the optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
 
 ## Where is the cache?
 

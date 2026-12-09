@@ -52,7 +52,7 @@ async function cdp(url){const w=new WebSocket(url);await new Promise((ok,no)=>{w
 // This smoke test runs on Linux; never choose an arbitrary background.js target.
 const manifest=JSON.parse(await readFile(join(ext,'manifest.json'),'utf8'));
 const id=createHash('sha256').update(manifest.key?Buffer.from(manifest.key,'base64'):ext).digest('hex').slice(0,32).replace(/./g,c=>String.fromCharCode(97+parseInt(c,16)));
-let control,pg,ui;
+let control,pg,ui, testFailure;
 try {
  const port=await until(async()=>Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]));
  const root=`http://127.0.0.1:${port}`;
@@ -133,4 +133,23 @@ for (const width of [190,376]) {
 await ui.send('Emulation.clearDeviceMetricsOverride');console.log('Popup intrinsic width and compact layout: OK');
 
 }
-}finally{for(const c of [control,pg,ui])c?.close();fixture.close();tls.close();if(child.exitCode===null&&child.signalCode===null){const exited=new Promise(r=>child.once('exit',r));child.kill();await exited;}await rm(profile,{recursive:true,force:true});}
+}catch(error){
+ testFailure=error;
+ throw error;
+}finally{
+ try{
+  for(const c of [control,pg,ui])c?.close();
+  fixture.close();tls.close();
+  if(child.exitCode===null&&child.signalCode===null){
+   const exited=new Promise(r=>child.once('exit',r));
+   child.kill();await exited;
+  }
+  // Chromium helpers may finish writing after the main process exits.
+  // Use Node's bounded recursive-removal retries; never ignore a persistent error.
+  await rm(profile,{recursive:true,force:true,maxRetries:8,retryDelay:200});
+  console.log('Temporary Chromium profile cleanup: OK');
+ }catch(cleanupError){
+  if(testFailure)throw new AggregateError([testFailure,cleanupError],'Browser test and cleanup both failed');
+  throw cleanupError;
+ }
+}

@@ -19,7 +19,7 @@ function config(): array {
     $c=array_replace($defaults,$c);foreach($defaults as $key=>$v)if(!is_int($c[$key])||$c[$key]<1)fail(503,'Invalid configuration');
     $contact=$c['user_agent_contact']??'';
     if(!is_string($contact)||strlen($contact)>180||preg_match('/[^\x20-\x7e]|[()]/',$contact))fail(503,'Invalid User-Agent contact');
-    $c['user_agent']='FeatherTrim/0.5.1'.($contact!==''?' ('.$contact.')':'');
+    $c['user_agent']='FeatherTrim/0.5.2'.($contact!==''?' ('.$contact.')':'');
     if(!is_string($c['cache_dir']??null))fail(503,'Cache not configured');return $c;
 }
 try {

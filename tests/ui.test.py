@@ -40,7 +40,7 @@ print('Only three current coverage choices: OK')
 
 import json
 m=json.loads((root/'manifest.json').read_text())
-assert m['name']=='FeatherTrim' and m['version']=='0.5.1'
+assert m['name']=='FeatherTrim' and m['version']=='0.5.2'
 for name in ['popup','options','reader']:
     page=(root/f'{name}.html').read_text()
     assert 'lang="en"' in page

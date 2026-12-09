@@ -1,4 +1,15 @@
-# FeatherTrim 0.5.1 — Versioned build artifacts
+# FeatherTrim 0.5.2 — Browser smoke cleanup
+
+- User-provided 0.5.1 GitHub Actions log: all native Chromium functional checks reported OK, then temporary profile deletion failed with ENOTEMPTY. Subsequent packaging/full PHP job is not proven to have run.
+- Source inspection: recursive fs.rm previously had no retries after waiting for the main Chromium process. Concurrent writes by helper processes are a plausible explanation, not a proven process-level diagnosis.
+- Research: https://nodejs.org/download/release/v22.3.0/docs/api/fs.html documents retries for ENOTEMPTY and other transient errors with linear backoff. Use native bounded retries (8, 200 ms increment, 7.2 seconds nominal total backoff). Preserve original functional error if cleanup also fails. No assertions or gates removed.
+- Local Node 22.16.0 / PHP 8.4.24: browser test syntax, scripts/test.sh, tests/http.test.py, packaging, package validation, SHA-256 and ZIP integrity: PASS. GD/DOM/AVIF GD unavailable locally; full PHP gate still required.
+- Local Chromium smoke: extension page unavailable before native rule installation; cleanup printed Temporary Chromium profile cleanup: OK, and the original functional failure remained visible and nonzero. Exact concurrent-write error not reproduced locally. Revised GitHub workflow not run here.
+- API 9, cache v3, settings, browser IDs, runtime logic and versioned artifact naming unchanged except version labels and User-Agent. No server update needed for an API 9 installation.
+
+## Prior release evidence
+
+### FeatherTrim 0.5.1 — Versioned build artifacts
 
 ## Scope and evidence
 - Packaging only, apart from version labels and User-Agent. API 9, cache v3, browser IDs, runtime policy and compression unchanged. No adaptive classification by image type, as requested.
