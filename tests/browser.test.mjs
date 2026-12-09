@@ -19,6 +19,7 @@ const allowed=['/photo.jpg?width=800&format=webp&fit=scale&v=1','/render?id=123&
 const denied=['/private-photo.jpg?token=secret','/unrecognized?format=secret','/advanced?rect=0,0,800,600','/a%2Fprivate/photo.jpg','/thumb/https%3A//127.0.0.1/photo.jpg','/photo%252F.jpg','/signed.jpg?webp&token=secret','/not-flag.jpg?webp=1'];
 const publicAllowed=['/render?crop=16%3A9&custom=opaque-value','/thumbnail?q=tbn:ANd9GcT_example','/render?utm_source=public.news&width=800'];
 const publicFailure='/failed-photo?custom=opaque';
+const responsiveFailure='/failed-responsive.jpg?custom=opaque';
 const publicDenied=['/render?width=800&access_token=secret','/render?x-amz-credential=secret','/render?format=webp&src=private','/render?foo=%26token%3Dsecret'];
 const key=join(profile,'fixture.key'),cert=join(profile,'fixture.crt');
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj',`/CN=${proxyHost}`,'-addext',`subjectAltName=DNS:${originHost},DNS:${proxyHost},DNS:${wikiHost}`,'-keyout',key,'-out',cert],{stdio:'ignore'});
@@ -28,12 +29,12 @@ const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res
   const url=req.url||'';const start=url.indexOf('&src=');
   proxies.push({source:start<0?'':url.slice(start+5),token:req.headers['x-feathertrim-token'],cookie:req.headers.cookie,referer:req.headers.referer});
   if(start<0||req.headers['x-feathertrim-token']!==token){res.statusCode=401;res.end();return;}
-  if(url.endsWith(publicFailure)){res.statusCode=502;res.setHeader('Content-Type','application/json');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-FeatherTrim-Error','upstream-http-403');res.end(JSON.stringify({error:'Origin HTTP 403'}));return;}
+  if(url.endsWith(publicFailure)||url.endsWith(responsiveFailure)){res.statusCode=502;res.setHeader('Content-Type','application/json');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-FeatherTrim-Error','upstream-http-403');res.end(JSON.stringify({error:'Origin HTTP 403'}));return;}
   res.setHeader('Content-Type','image/png');res.setHeader('Cross-Origin-Resource-Policy','cross-origin');res.setHeader('X-FeatherTrim-Original','1000');res.setHeader('X-FeatherTrim-Result',String(png.length));res.setHeader('X-FeatherTrim-Reason','compressed');res.end(png);return;
  }
  if(req.url==='/public-test'){
   const imgs=[...publicAllowed,...publicDenied,publicFailure].map(src=>`<img src="${src}" width="40" height="40">`).join('');
-  res.setHeader('Content-Type','text/html');res.end('<!doctype html>'+imgs);return;
+  res.setHeader('Content-Type','text/html');res.end('<!doctype html>'+imgs+`<picture><source media="(min-width: 1px)" srcset="${responsiveFailure} 1x"><img id="responsive" src="/fallback.jpg" srcset="/fallback.jpg 1x" sizes="40px" width="40" height="40"></picture>`);return;
  }
  if(req.url==='/test-page'){
   const imgs=[...allowed.slice(0,3),...allowed.slice(5),...denied,...wikiAllowed,...wikiDenied].map((src,i)=>`<img id="image${i}" src="${src}" width="40" height="40">`).join('');
@@ -114,11 +115,15 @@ await pg.send('Page.navigate',{url:`https://${originHost}/public-test`});
 await until(()=>publicAllowed.every(src=>proxies.some(x=>x.source===`https://${originHost}${src}`))&&publicDenied.every(src=>origins.includes(src)));
 for(const src of publicDenied)assert(!proxies.some(x=>x.source===`https://${originHost}${src}`),`public query privacy: ${src}`);
 for(const src of publicAllowed){assert(!origins.includes(src),`unexpected original: ${src}`);assert(proxies.some(x=>x.source===`https://${originHost}${src}`&&x.token===token));}
-await until(async()=>await evaluate(pg,`[...document.images].length===${publicAllowed.length+publicDenied.length+1}&&[...document.images].every(i=>i.complete&&i.naturalWidth>0)`));
+await until(async()=>await evaluate(pg,`[...document.images].length===${publicAllowed.length+publicDenied.length+2}&&[...document.images].every(i=>i.complete&&i.naturalWidth>0)`));
 assert(origins.includes(publicFailure),'failed image must fall back to origin');
+assert(origins.includes(responsiveFailure),'responsive image must fall back to origin');
+assert.equal(await evaluate(pg,`document.querySelector('picture source').getAttribute('srcset')`),responsiveFailure+' 1x');
+assert.equal(await evaluate(pg,`document.querySelector('#responsive').getAttribute('srcset')`),'/fallback.jpg 1x');
+assert.equal(await evaluate(pg,`document.querySelector('#responsive').getAttribute('sizes')`),'40px');
 assert(proxies.some(x=>x.source===`https://${originHost}${publicFailure}`),'failed image must first reach proxy');
 await until(async()=>{const s=await stats();return s.errors>=1&&s.fallback>=1;});
-console.log('Public CDN opt-in, actual redirect, sensitive bypass and JSON-error fallback: OK');
+console.log('Public CDN opt-in, sensitive bypass, JSON-error fallback and responsive attribute preservation: OK');
 assert.equal(await save({enabled:true,mode:'block',preserve:true,click:true}),1);
 await pg.send('Page.navigate',{url:`http://fixture.feathertrim.example.com:${fixture.address().port}/`});const dims=await until(async()=>{const r=await evaluate(pg,`(()=>{const i=document.querySelector('#image');return i?.complete&&i.naturalWidth?{w:i.width,h:i.height,n:i.naturalWidth,mark:i.getAttribute('data-feathertrim-placeholder')}:null})()`);return r?.mark==='click'?r:null;});assert.deepEqual(dims,{w:240,h:120,n:300,mark:'click'});assert.equal(requests,0,'original should not be downloaded');
 await evaluate(pg,`document.querySelector('#image').click()`);await until(()=>requests===1);await until(async()=>await evaluate(pg,`document.querySelector('#image').naturalWidth===1`));
@@ -128,7 +133,7 @@ ui=await openPage(`chrome-extension://${id}/popup.html`);await until(async()=>aw
 for (const width of [190,376]) {
   await ui.send('Emulation.setDeviceMetricsOverride',{width,height:600,deviceScaleFactor:1,mobile:false});
   const layout=await evaluate(ui,`(()=>{const main=document.querySelector('main');return {root:document.documentElement.offsetWidth,body:document.body.offsetWidth,overflow:main.scrollWidth>main.clientWidth,header:document.querySelector('h1').getBoundingClientRect().height,mode:document.querySelector('#mode').getBoundingClientRect().width,actions:document.querySelector('.actions').getBoundingClientRect().bottom}})()`);
-  assert.equal(layout.root,376);assert.equal(layout.body,376);assert.equal(layout.overflow,false);assert(layout.header<26);assert(layout.mode>=130);assert(layout.actions<=580);
+  assert.equal(layout.root,376);assert.equal(layout.body,376);assert.equal(layout.overflow,false);assert(layout.header<26);assert(layout.mode>=130);assert.equal(await evaluate(ui,`document.querySelectorAll('#mode input[type=radio]').length`),4);assert(layout.actions<=580);
 }
 await ui.send('Emulation.clearDeviceMetricsOverride');console.log('Popup intrinsic width and compact layout: OK');
 

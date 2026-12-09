@@ -5,20 +5,21 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const handlers={};
 const on=name=>({addListener:fn=>{handlers[name]=fn;}});
+let rejectStorage=false;
 const db={settings:{coverage:'extended',cdnDomains:['cdn.example.com'],enabled:true,mode:'compress',server:'https://example.com/feathertrim/index.php',token:'a'.repeat(64)}};
-const chrome={runtime:{getURL:p=>'chrome-extension://test/'+p,onInstalled:on('installed'),onStartup:on('startup'),onMessage:on('message')},tabs:{onRemoved:on('removed'),onUpdated:on('updated')},webRequest:{onBeforeRedirect:on('redirect'),onHeadersReceived:on('headers'),onCompleted:on('completed'),onErrorOccurred:on('error')},storage:{local:{get:async k=>({[k]:db[k]}),set:async o=>Object.assign(db,o)}}};
+const chrome={runtime:{getURL:p=>'chrome-extension://test/'+p,onInstalled:on('installed'),onStartup:on('startup'),onMessage:on('message')},tabs:{onRemoved:on('removed'),onUpdated:on('updated')},webRequest:{onBeforeRedirect:on('redirect'),onHeadersReceived:on('headers'),onCompleted:on('completed'),onErrorOccurred:on('error')},storage:{local:{get:async k=>({[k]:db[k]}),set:async o=>{if(rejectStorage&&o.settings)throw Error('Storage unavailable');Object.assign(db,o);}}}};
 let dynamicRules=[], sessionRules=[], rejectRegex=false;
 chrome.declarativeNetRequest={
  getDynamicRules:async()=>dynamicRules,
  isRegexSupported:async()=>({isSupported:!rejectRegex,reason:rejectRegex?'memoryLimitExceeded':undefined}),
  updateDynamicRules:async({removeRuleIds,addRules})=>{dynamicRules=[...dynamicRules.filter(r=>!removeRuleIds.includes(r.id)),...addRules];},
  getSessionRules:async()=>sessionRules,
- updateSessionRules:async({removeRuleIds})=>{sessionRules=sessionRules.filter(r=>!removeRuleIds.includes(r.id));}
+ updateSessionRules:async({removeRuleIds=[],addRules=[]})=>{sessionRules=[...sessionRules.filter(r=>!removeRuleIds.includes(r.id)),...addRules];}
 };
 chrome.action={setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}};
 let response=new Response(new Uint8Array(100),{headers:{'X-FeatherTrim-Original':'1000','X-FeatherTrim-Result':'100','Content-Type':'image/webp'}});
 let lastFetch;
-const ctx=vm.createContext({chrome,console,URL,AbortSignal,TextEncoder,setTimeout,clearTimeout,fetch:async(url,opts)=>{lastFetch={url,opts};return response;}});
+const ctx=vm.createContext({chrome,console,URL,AbortSignal,TextEncoder,TextDecoder,setTimeout,clearTimeout,fetch:async(url,opts)=>{lastFetch={url,opts};return response;}});
 for(const f of ['core.js','background.js'])vm.runInContext(fs.readFileSync('extension/'+f,'utf8'),ctx);
 const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension://test/options.html'},resolve));
 (async()=>{
@@ -41,13 +42,21 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
  handlers.completed({url:'https://other.example.net/photo.jpg?token=abc',statusCode:200,tabId:1,method:'GET'});
  handlers.completed({url:proxy,statusCode:429});
  handlers.completed({url:proxy,statusCode:413});
- r=await message({type:'get',tabId:1});assert.equal(r.domains.length,1);assert.equal(r.domains[0].host,'other.example.net');assert.equal(r.domains[0].reasons.direct,1);assert.equal(r.domains[0].reasons['query-policy'],1);assert(!JSON.stringify(r.domains).includes('token=abc'));assert.equal(r.stats.attempted,1);assert.equal(r.stats.original,1100);assert.equal(r.stats.received,200);assert.equal(r.stats.compressed,1);assert.equal(r.stats.unchanged,1);assert.equal(r.stats.cached,1);assert.equal(r.stats.errors,4);assert.equal(r.stats.rateLimited,1);assert.equal(r.stats.tooLarge,1);assert.equal(r.stats.direct,1);assert.equal(r.stats.skipped,1);assert.equal(r.stats.missingHeaders,1);
+ r=await message({type:'get',tabId:1});assert.equal(r.domains.length,1);assert.equal(r.domains[0].host,'other.example.net');assert.equal(r.domains[0].reasons.direct,1);assert.equal(r.domains[0].reasons['query-policy'],1);assert(!JSON.stringify(r.domains).includes('token=abc'));assert.equal(r.stats.attempted,1);assert.equal(r.stats.original,1100);assert.equal(r.stats.received,200);assert.equal(r.stats.compressed,1);assert.equal(r.stats.unchanged,1);assert.equal(r.stats.unchangedFormat,1);assert.equal(r.stats.cached,1);assert.equal(r.stats.errors,4);assert.equal(r.stats.rateLimited,1);assert.equal(r.stats.tooLarge,1);assert.equal(r.stats.direct,1);assert.equal(r.stats.skipped,1);assert.equal(r.stats.missingHeaders,1);
  handlers.headers({requestId:'orb',url:proxy,statusCode:502,responseHeaders:[{name:'X-FeatherTrim-Error',value:'upstream-http-403'}]});
  handlers.error({requestId:'orb',url:proxy,error:'net::ERR_BLOCKED_BY_ORB'});
  handlers.completed({requestId:'success',url:proxy,statusCode:200,responseHeaders:[{name:'X-FeatherTrim-Original',value:'1000'},{name:'X-FeatherTrim-Result',value:'100'},{name:'X-FeatherTrim-Reason',value:'compressed'}]});
  r=await message({type:'get'});assert.equal(r.stats.lastHttp,200);assert.equal(r.stats.lastErrorHttp,502);assert.equal(r.stats.lastErrorReason,'upstream-http-403');assert.equal(r.stats.lastNetworkError,'net::ERR_BLOCKED_BY_ORB');assert.equal(r.stats.errors,5);
  await message({type:'reset'});r=await message({type:'get',tabId:1});assert.equal(r.domains.length,0);assert.equal(r.stats.attempted,0);assert.equal(r.stats.original,0);assert.equal(r.stats.errors,0);
+ response=new Response('x'.repeat(1000001));r=await message({type:'check'});assert.equal(r.ok,false);assert.match(r.error,/Response too large/);
  const baseline={...db.settings};
+ const pageMessage=(m,url='https://news.example.org/article')=>new Promise(resolve=>handlers.message(m,{url,tab:{id:5}},resolve));
+ let allowed=await pageMessage({type:'allow',url:'https://cdn.example.net/photo.jpg',fallback:true});assert.equal(allowed.ok,true);assert.equal(sessionRules.length,1);
+ for(const source of ['https://cdn.example.net/photo.jpg?token=secret','https://example.com/feathertrim/index.php','https://foo.local/photo.jpg']){const denied=await pageMessage({type:'allow',url:source,fallback:true});assert.equal(denied.ok,false);}
+ assert.equal((await pageMessage({type:'allow',url:'https://cdn.example.net/photo.jpg'})).ok,false);
+ assert.equal(sessionRules.length,1);
+ const anon=vm.runInContext(`FeatherTrim.anonymousStats({original:100,received:20,lastReason:'private.example',lastNetworkError:'private.example',token:'secret',domains:['example.com']})`,ctx);assert.equal(anon.original,100);assert.equal(anon.received,20);assert(!JSON.stringify(anon).includes('example'));assert(!JSON.stringify(anon).includes('secret'));assert.equal(anon.lastReason,undefined);
+
  for(const coverage of ['standard','extended','public']){
   const requested={...baseline,coverage,cdnDomains:['cdn.example.com']};
   const saved=await message({type:'save',settings:requested});assert.equal(saved.ok,true);assert.equal(saved.settings.coverage,coverage);
@@ -57,6 +66,7 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
  const previous=dynamicRules;rejectRegex=true;
  r=await message({type:'save',settings:{...baseline,coverage:'standard'}});assert.equal(r.ok,false);assert.match(r.error,/memoryLimitExceeded/);assert.equal(dynamicRules,previous);assert.equal((await message({type:'get'})).settings.coverage,'public');
  rejectRegex=false;
+ rejectStorage=true;const rollbackBefore=JSON.stringify(dynamicRules);r=await message({type:'save',settings:{...baseline,coverage:'standard'}});assert.equal(r.ok,false);assert.match(r.error,/previous rules restored/);assert.equal(JSON.stringify(dynamicRules),rollbackBefore);assert.equal((await message({type:'get'})).settings.coverage,'public');rejectStorage=false;
  r=await message({type:'save',settings:{enabled:true,mode:'block',preserve:true,click:true}});assert.equal(r.ok,true);assert.equal(dynamicRules.length,1);
  console.log('Background image diagnostics and save through messaging (mocked WebExtensions): OK');
 })().catch(e=>{console.error(e);process.exitCode=1;});

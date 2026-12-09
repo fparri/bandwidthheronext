@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — Reliability & measurement (beta)
+
+- Preserve responsive image candidates on recovery; bounded per-element URL attempts, no destructive removal of srcset.
+- Validate temporary exceptions against current site/source policy and active mode; roll back installed rules when saving settings fails.
+- Count unchanged responses with unknown reasons consistently and restrict network-error strings; enforce response JSON byte limits while streaming. Add Retry-After for rate-limit responses.
+- Four native visual image controls; coverage moved to Settings; anonymous numeric diagnostics export.
+- Local HAR comparison utility, live-site and 1.0 release gate, native Chromium responsive regression. API 10 unchanged.
+- No server-side image cache, adaptive image classification, extra runtime libraries or expanded URL policy.
+
+
 ## 0.6.0 — Stateless Image Proxy (beta)
 - Remove all persistent server-side image caching, cache files, cache quota/TTL/GC, cache inspection and purge API, cache dashboard and cache-hit headers. No runtime fallback or migration for the removed cache.
 - API 10: retain the fixed-minute authenticated operation limit in one dedicated private numeric state file using PHP file locking. Report rate-limiter readiness instead of image storage.

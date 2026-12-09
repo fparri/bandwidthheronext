@@ -40,7 +40,7 @@ function add(delta,lastHttp,reason,networkError){
  if(Number.isInteger(lastHttp)&&lastHttp>=0&&lastHttp<=599)pending.lastHttp=lastHttp;
  if(typeof reason==='string'&&/^[a-z0-9-]{1,40}$/.test(reason))pending.lastReason=reason;
  if(delta.errors){pending.lastErrorHttp=Number.isInteger(lastHttp)?lastHttp:0;pending.lastErrorReason=typeof reason==='string'&&/^[a-z0-9-]{1,40}$/.test(reason)?reason:'network-error';}
- if(typeof networkError==='string'&&/^[a-z0-9_:. -]{1,100}$/i.test(networkError))pending.lastNetworkError=networkError;
+ if(typeof networkError==='string')pending.lastNetworkError=/^(?:net::ERR_[A-Z0-9_]+|NS_ERROR_[A-Z0-9_]+|NS_BINDING_[A-Z0-9_]+)$/.test(networkError)?networkError:'network-error';
  if(flushTimer===null)flushTimer=setTimeout(()=>{serial(flushStats);},250);
 }
 async function clearOverrides(tabId){const rules=await api.declarativeNetRequest.getSessionRules();const ids=rules.filter(r=>tabId===undefined||r.condition.tabIds?.includes(tabId)).map(r=>r.id);if(ids.length)await api.declarativeNetRequest.updateSessionRules({removeRuleIds:ids});}
@@ -50,17 +50,25 @@ async function apply(s){
  const bad=checks.findIndex(r=>!r.isSupported);
  if(bad>=0)throw Error(`Rule ${next[bad].id} not supported by the browser (${checks[bad].reason||'reason unavailable'}). Change coverage or update the browser.`);
  await api.declarativeNetRequest.updateDynamicRules({removeRuleIds:old.map(r=>r.id),addRules:next});
- await api.action.setBadgeText({text:s.enabled?'ON':''});await api.action.setBadgeBackgroundColor({color:'#0d766e'});}
+ try{await api.action.setBadgeText({text:s.enabled?'ON':''});await api.action.setBadgeBackgroundColor({color:'#16543e'});}catch(e){console.warn('Badge update failed');}}
 const init=()=>serial(async()=>{const s=await settings();await apply(s);await api.storage.local.set({settings:s});});
 api.runtime.onInstalled.addListener(init);api.runtime.onStartup.addListener(init);
 api.tabs.onRemoved.addListener(id=>{serial(async()=>{tabDomains.delete(id);await clearOverrides(id);});});
 api.tabs.onUpdated.addListener((id,change)=>{if(change.status==='loading')serial(async()=>{tabDomains.delete(id);await clearOverrides(id);});});
 function isPage(sender){return !!sender.tab&&/^https?:/.test(sender.url||'');}
 async function allow(tabId,url){const u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.href.length>1800)throw Error('Unsupported URL');u.hash='';const regex='^'+FeatherTrim.esc(u.href)+'$';const check=await api.declarativeNetRequest.isRegexSupported({regex,isCaseSensitive:true});if(!check.isSupported)throw Error('URL too complex');const rules=await api.declarativeNetRequest.getSessionRules();if(rules.some(r=>r.condition.tabIds?.includes(tabId)&&r.condition.regexFilter===regex))return;let id=100;const used=new Set(rules.map(r=>r.id));while(used.has(id))id++;if(rules.length>=500)throw Error('Too many temporary exceptions: reload the page');await api.declarativeNetRequest.updateSessionRules({addRules:[{id,priority:100,action:{type:'allow'},condition:{tabIds:[tabId],resourceTypes:['image'],regexFilter:regex,isUrlFilterCaseSensitive:true}}]});}
+// Enforce byte limits while receiving JSON, not after buffering the entire body.
+async function readJson(r,max){
+ const reader=r.body?.getReader();if(!reader)throw Error('Empty response');
+ const decoder=new TextDecoder();let text='',length=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>max)throw Error('Response too large');text+=decoder.decode(value,{stream:true});}text+=decoder.decode();}
+ finally{await reader.cancel().catch(()=>{});}
+ return {data:JSON.parse(text),length};
+}
 async function imageTest(s,source){
  const url=FeatherTrim.imageRequest(s,source);
  const r=await fetch(url,{headers:{'X-FeatherTrim-Token':s.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
- if(!r.ok){let msg='';try{const data=await r.json();if(typeof data.error==='string')msg=' · '+data.error.slice(0,200);}catch{}throw Error(`Server HTTP ${r.status}${msg}`);}
+ if(!r.ok){let msg='';try{const {data}=await readJson(r,16384);if(typeof data.error==='string')msg=' · '+data.error.slice(0,200);}catch{}throw Error(`Server HTTP ${r.status}${msg}`);}
  const sizes=FeatherTrim.imageSizes(r.headers.get('X-FeatherTrim-Original'),r.headers.get('X-FeatherTrim-Result'));
  const mime=(r.headers.get('Content-Type')||'').split(';')[0];
  if(!sizes||!/^image\/(jpeg|png|webp|avif|gif)$/.test(mime))throw Error('Response lacks valid image headers.');
@@ -70,7 +78,7 @@ async function imageTest(s,source){
  if(length!==sizes.received)throw Error('Response size mismatch.');
  return {...sizes,mime,reason:r.headers.get('X-FeatherTrim-Reason')||'—'};
 }
-async function serverCall(s,op,source){if(!s.server||!s.token)throw Error('Set up the HTTPS server and token first');const url=new URL(s.server);url.searchParams.set('op',op);if(source)url.searchParams.set('url',source);const r=await fetch(url,{headers:{'X-FeatherTrim-Token':s.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error(`Server HTTP ${r.status}`);const text=await r.text();if(text.length>1000000)throw Error('Response too large');return {data:JSON.parse(text),length:new TextEncoder().encode(text).length};}
+async function serverCall(s,op,source){if(!s.server||!s.token)throw Error('Set up the HTTPS server and token first');const url=new URL(s.server);url.searchParams.set('op',op);if(source)url.searchParams.set('url',source);const r=await fetch(url,{headers:{'X-FeatherTrim-Token':s.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error(`Server HTTP ${r.status}`);return readJson(r,1000000);}
 api.runtime.onMessage.addListener((m,sender,reply)=>{
  if(!m||typeof m.type!=='string')return false;
  const page=isPage(sender);const trusted=typeof sender.url==='string'&&sender.url.startsWith(api.runtime.getURL(''));
@@ -80,10 +88,10 @@ api.runtime.onMessage.addListener((m,sender,reply)=>{
   const s=await settings();
   switch(m.type){
    case 'get':return {settings:s,stats:await stats(),domains:domainSummary(m.tabId)};
-   case 'page':{const h=FeatherTrim.host(sender.url);return {active:s.enabled&&!FeatherTrim.matches(h,s.excluded)&&(!s.only.length||FeatherTrim.matches(h,s.only)),mode:s.mode,coverage:s.coverage,cdnDomains:s.cdnDomains,grayDisplay:s.grayDisplay,preserve:s.preserve,click:s.click,proxyHost:FeatherTrim.host(s.server),proxyReady:!!(s.server&&s.token),excluded:[...s.excluded,...FeatherTrim.localDomains]};}
-   case 'save':{const next=FeatherTrim.normalize(m.settings);await apply(next);await clearOverrides();await api.storage.local.set({settings:next});currentSettings=next;return {settings:next};}
+   case 'page':{const h=FeatherTrim.host(sender.url);return {active:s.enabled&&!FeatherTrim.matches(h,[...s.excluded,...FeatherTrim.localDomains,FeatherTrim.host(s.server)])&&(!s.only.length||FeatherTrim.matches(h,s.only)),mode:s.mode,coverage:s.coverage,cdnDomains:s.cdnDomains,grayDisplay:s.grayDisplay,preserve:s.preserve,click:s.click,proxyHost:FeatherTrim.host(s.server),proxyReady:!!(s.server&&s.token),excluded:[...s.excluded,...FeatherTrim.localDomains]};}
+   case 'save':{const next=FeatherTrim.normalize(m.settings);await apply(next);try{await clearOverrides();await api.storage.local.set({settings:next});}catch(e){try{await apply(s);}catch{throw Error('Settings rollback failed. Disable and reload the extension.');}throw Error('Settings not saved; previous rules restored.');}currentSettings=next;return {settings:next};}
    case 'reset':if(flushTimer!==null)clearTimeout(flushTimer);flushTimer=null;pending={};tabDomains.clear();responseErrors.clear();await api.storage.local.set({stats:{...FeatherTrim.empty}});return {};
-   case 'allow':if(!page)throw Error('Page context required');if(!s.enabled) return {};await allow(sender.tab.id,m.url);if(m.fallback===true&&['compress','gray'].includes(s.mode))await add({fallback:1});return {};
+   case 'allow':if(!page||typeof m.url!=='string')throw Error('Page context and URL required');if(!s.enabled)throw Error('Data saving is paused');const origin=FeatherTrim.host(sender.url),source=FeatherTrim.host(m.url);const exclusions=[...s.excluded,...FeatherTrim.localDomains,FeatherTrim.host(s.server)];if(FeatherTrim.matches(origin,exclusions)||FeatherTrim.matches(source,exclusions)||s.only.length&&!FeatherTrim.matches(origin,s.only))throw Error('Site excluded');if(m.fallback===true){if(!['compress','gray'].includes(s.mode)||!s.server||!s.token||!FeatherTrim.imageScope(m.url,s.coverage,s.cdnDomains))throw Error('Fallback not applicable');}else if(s.mode!=='block')throw Error('Restore not applicable');await allow(sender.tab.id,m.url);if(m.fallback===true)add({fallback:1});return {};
    case 'csp':if(page&&s.enabled&&['compress','gray'].includes(s.mode))add({csp:1});return {};
    case 'image-test':return await imageTest(m.settings?FeatherTrim.normalize(m.settings):s,m.url);
    case 'check':return (await serverCall(m.settings?FeatherTrim.normalize(m.settings):s,'check')).data;
@@ -133,7 +141,7 @@ api.webRequest.onCompleted.addListener(d=>{
   if(!sizes){record('missingHeaders');add({missingHeaders:1},d.statusCode);return;}
   const reason=headers['x-feathertrim-reason'];
   record(sizes.compressed?'compressed':'unchanged');
-  add({...sizes,...(sizes.unchanged&&reason&&reason!=='no-gain'?{unchangedFormat:1}:{})},d.statusCode,reason);
+  add({...sizes,...(sizes.unchanged&&reason!=='no-gain'?{unchangedFormat:1}:{})},d.statusCode,reason);
  });
 },filter,['responseHeaders']);
 api.webRequest.onErrorOccurred.addListener(d=>{serial(async()=>{const observed=responseErrors.get(d.requestId);responseErrors.delete(d.requestId);if(isProxy(await settings(),d.url)){const reason=observed?.reason||'network-error';recordDomain(d.tabId,proxySource(d.url),/^((upstream-)?http-[1-5][0-9]{2})$/.test(reason)?'error-'+reason:'errors');const status=observed?.status||0;add({errors:1,...(status===429?{rateLimited:1}:{}),...(status===413?{tooLarge:1}:{})},status,reason,d.error);}});},filter);

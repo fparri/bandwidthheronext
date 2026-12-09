@@ -9,7 +9,7 @@ API 10 · PHP 8.4+ · Beta. Use only a personal, authenticated HTTPS endpoint. R
 3. The default private rate-limit directory is automatically created under `sys_get_temp_dir()` as `feathertrim-rate-<hash>`. If required by your hosting, set `rate_dir` to a dedicated absolute path outside **all** web document roots (e.g. `/home/myaccount/feathertrim-rate`). This is an example, not your actual account path. The directory must be writable and owned by the PHP user where ownership can be checked; 0700 directory and 0600 state-file permissions are enforced. Do not select an account home or a shared folder: use a dedicated directory. Respect `open_basedir`; never set permissions to 0777.
 4. In the extension enter `https://your-domain.example/feathertrim/index.php` and the token, select **Check connection**, confirm API 10 and **Ready**, then **Save settings**. Enable data saving and reload a public page.
 
-Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server User-Agent is `FeatherTrim/0.6.0` with optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
+Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server User-Agent is `FeatherTrim/0.7.0` with optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
 
 ## Upgrade from API 9 or earlier
 
@@ -55,3 +55,6 @@ Image responses expose `X-FeatherTrim-Original`, `X-FeatherTrim-Result` and `X-F
 | 503 | Configuration, rate limiter or required PHP module unavailable |
 
 Check the endpoint and token, PHP version, required modules and private rate-directory permissions. Test one public image with **Image test** in Settings. A successful direct test does not prove browser interception. If compression remains unreliable, collect the popup's domain and reason counts without publishing confidential URLs or tokens. Repeated compression increases server CPU and upstream traffic; measure 429 errors and host resource usage before considering higher limits.
+
+### 0.7.0
+API 10 is unchanged; the 0.6.0 server remains compatible. The 0.7.0 backend adds a `Retry-After` header (seconds until the next rate window) for HTTP 429 and updates its User-Agent. For native and live-site validation, follow [the release gate](docs/RELEASE_GATE.md) in the source repository.

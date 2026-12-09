@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert not list(temp.rglob('*.bin')) and not list(temp.rglob('.gc'))
         if int(time.time())%60>=57:time.sleep(4)
         state.write_text(json.dumps({'window':int(time.time())//60,'count':180}))
-        assert image('https://cdn.example.com/photo.png','standard')[0]==429
+        code,h,_=image('https://cdn.example.com/photo.png','standard');assert code==429 and 1<=int(h['Retry-After'])<=60
         assert image('https://cdn.example.com/uncached.png')[0]==429
         assert request('op=html&url=https%3A%2F%2Fexample.com%2F')[0]==429
         assert request('op=check')[0]==200

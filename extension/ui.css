@@ -127,3 +127,16 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin-top:8px}
 .popup .coverage-help{margin:4px 0 7px;font-size:11px}
 .popup .coverage-help summary .ui-icon{width:12px;height:12px;margin-right:3px}
 .settings h2{display:flex;align-items:center;gap:4px}
+
+/* Native radio group: visible labels, keyboard selection and a clear focus ring. */
+.popup .mode-picker{padding:0;border:0;background:none;margin:0 0 5px}
+.popup .mode-picker legend{padding:0;font-size:12px;font-weight:600;margin-bottom:3px}
+.mode-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.popup label.mode-choice{position:relative;margin:0!important;cursor:pointer;min-width:0}
+.mode-choice input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0;padding:0}
+.mode-choice span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);border-radius:8px;min-height:49px;font-size:11px;padding:4px 1px;overflow-wrap:anywhere}
+.mode-choice .ui-icon{width:20px;height:20px}
+.mode-choice input:checked+span{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.mode-choice input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
+.popup .metric small{white-space:normal;overflow-wrap:anywhere}
+.popup #exportDiagnostics{margin-top:5px}

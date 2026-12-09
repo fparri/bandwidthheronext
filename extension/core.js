@@ -148,6 +148,9 @@ const FeatherTrim = (() => {
     if(a==null||b==null||!/^\d+$/.test(String(a))||!/^\d+$/.test(String(b)))return null;
     a=Number(a);b=Number(b);return Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>0&&b>0&&b<=a?{original:a,received:b,compressed:Number(b<a),unchanged:Number(b===a)}:null;
   }
+  function anonymousStats(stats){
+    return Object.fromEntries(Object.keys(empty).filter(k=>typeof empty[k]==='number').map(k=>[k,Number.isSafeInteger(stats?.[k])&&stats[k]>=0?stats[k]:0]));
+  }
   const httpRegex = '^https?://';
   function rules(s) {
     s=normalize(s); if(!s.enabled)return [];
@@ -178,6 +181,6 @@ const FeatherTrim = (() => {
     return out;
   }
   const bytes=n=>{let i=0;n=Math.max(0,Number(n)||0);while(n>=1000&&i<4){n/=1000;i++;}return `${new Intl.NumberFormat('en-US',{maximumFractionDigits:i?1:0}).format(n)} ${['B','KB','MB','GB','TB'][i]}`;};
-  return {defaults,profiles,empty,host,domain,list,matches,normalize,rules,esc,bytes,endpoint,imageRequest,imageScope,imageDecision,reasonLabel,imageSizes,commonKeys,publicWords,localDomains};
+  return {defaults,profiles,empty,host,domain,list,matches,normalize,rules,esc,bytes,endpoint,imageRequest,imageScope,imageDecision,reasonLabel,imageSizes,anonymousStats,commonKeys,publicWords,localDomains};
 })();
 if(typeof module!=='undefined')module.exports=FeatherTrim;

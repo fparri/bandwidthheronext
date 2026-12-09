@@ -1,13 +1,8 @@
 'use strict';
 const {api, $, call, status, run} = UI;
 let state, tab, busy = false;
-const controls = ['enabled','media','fonts','preserve','click','grayDisplay','mode','profile','coverage','excluded'];
+const controls = ['enabled','media','fonts','preserve','click','grayDisplay','profile','excluded'];
 const compression = () => ['compress','gray'].includes(state.mode);
-const hints = {
-  standard: 'HTTPS files with recognized extensions only.',
-  extended: 'Public images, encoded CDN paths and known parameters.',
-  public: 'Flexible queries on authorized public CDNs only.'
-};
 function showStats(s) {
   const saved = Math.max(0, s.original-s.received), pct = s.original ? 100*saved/s.original : 0;
   $('saved').textContent = FeatherTrim.bytes(saved);
@@ -40,8 +35,7 @@ function render() {
   }
   // The profile remains available in block mode so that changing from Extreme is straightforward.
   $('enabledLabel').textContent=state.enabled?'On':'Off';
-  $('coverageArea').hidden=!compression(); $('grayArea').hidden=state.mode!=='gray'; $('blockArea').hidden=state.mode!=='block';
-  $('coverageHint').textContent=hints[state.coverage]+(state.coverage==='public'&&!state.cdnDomains.length?' No CDNs configured: add them in Settings.':'');
+  for(const el of $('mode').querySelectorAll('input'))el.checked=el.value===state.mode; $('grayArea').hidden=state.mode!=='gray'; $('blockArea').hidden=state.mode!=='block';
   const h=FeatherTrim.host(tab?.url), web=/^https?:/.test(tab?.url||'');
   $('excluded').disabled=!FeatherTrim.domain(h); $('excluded').checked=FeatherTrim.matches(h,state.excluded);
   $('reader').disabled=!state.server||!state.token||!web; $('reload').disabled=!web; $('restoreAll').disabled=!web||!state.enabled;
@@ -59,8 +53,8 @@ async function save(key) {
     if(key==='excluded'){
       const h=FeatherTrim.host(tab?.url);
       next.excluded=$('excluded').checked?[...state.excluded,h]:state.excluded.filter(x=>!(h===x||h.endsWith('.'+x)));
-    } else next[key]=$(key).type==='checkbox'?$(key).checked:$(key).value;
-    if(key==='coverage'&&next.coverage==='public'&&state.coverage!=='public'&&!confirm('Allow broader queries on configured CDNs? Use public image domains only.')){render();return;}
+    } else if(key==='mode')next.mode=$('mode').querySelector('input:checked')?.value||state.mode;
+    else next[key]=$(key).type==='checkbox'?$(key).checked:$(key).value;
     if(key==='profile'){
       if(next.profile!=='extreme'&&next.mode==='block'&&state.profile==='extreme')next.mode='compress';
       if(next.profile==='extreme')Object.assign(next,{mode:'block',preserve:true,media:true,fonts:true});
@@ -77,6 +71,8 @@ async function init(){
   $('domainDetails').addEventListener('toggle',()=>{if($('domainDetails').open)void refreshDomains().catch(e=>status(e.message,true));});
   $('refreshDomains').addEventListener('click',()=>run($('refreshDomains'),refreshDomains));
   for(const k of controls)$(k).addEventListener('change',()=>save(k));
+  $('mode').addEventListener('change',()=>save('mode'));
+  $('exportDiagnostics').addEventListener('click',()=>run($('exportDiagnostics'),async()=>{const r=await call('get');const data={version:api.runtime.getManifest().version,apiVersion:10,coverage:r.settings.coverage,mode:r.settings.mode,counters:FeatherTrim.anonymousStats(r.stats)};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='feathertrim-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}));
   $('reset').addEventListener('click',()=>{if(confirm('Reset counters? Browser cache and settings will be kept.'))run($('reset'),async()=>{await call('reset');showStats(FeatherTrim.empty);showDomains();});});
   $('restoreAll').addEventListener('click',()=>run($('restoreAll'),async()=>{await api.tabs.sendMessage(tab.id,{type:'restore-all'});status('Restore requested in reachable pages and frames.');}));
   $('reload').addEventListener('click',()=>run($('reload'),async()=>{await api.tabs.reload(tab.id);window.close();}));

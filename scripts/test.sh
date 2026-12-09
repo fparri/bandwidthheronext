@@ -8,5 +8,6 @@ node tests/policy.test.cjs
 node tests/public-policy.test.cjs
 node tests/diagnostics.test.cjs
 python3 tests/ui.test.py
+python3 tests/benchmark.test.py
 php tests/server.test.php "$@"
 python3 tests/rate.test.py

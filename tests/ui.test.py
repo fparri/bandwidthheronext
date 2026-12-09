@@ -16,7 +16,7 @@ class Page(HTMLParser):
             assert a.get('src') and '://' not in a['src'], 'Only local external scripts'
             self.scripts.append(a['src'])
         assert not any(k.startswith('on') for k in a),'No inline event handlers'
-for name,needed in [('popup',{'mode','profile','coverage','grayDisplay','enabled','media','fonts','preserve','click','excluded'}),('options',{'coverage','cdnDomains','grayDisplay','server','token','quality','maxSide','only','excluded'})]:
+for name,needed in [('popup',{'mode','profile','grayDisplay','enabled','media','fonts','preserve','click','excluded'}),('options',{'coverage','cdnDomains','grayDisplay','server','token','quality','maxSide','only','excluded'})]:
     page=Page();page.feed((root/f'{name}.html').read_text())
     refs=set(re.findall(r"\$\('([^']+)'\)",(root/f'{name}.js').read_text()))|needed|{'status'}
     assert refs<=page.ids,(name,refs-page.ids)
@@ -32,15 +32,17 @@ for selector in ('html.popup-page','body.popup'):
     assert 'vw' not in rule
 print('Popup intrinsic sizing contract: OK')
 
-for name in ['popup','options']:
+for name in ['options']:
     page=(root/f'{name}.html').read_text()
     coverage=re.search(r'<select id="coverage">(.*?)</select>',page,re.S).group(1)
     assert re.findall(r'<option value="([^"]+)"',coverage)==['standard','extended','public']
-print('Only three current coverage choices: OK')
+assert 'id="coverage"' not in (root/'popup.html').read_text()
+assert re.findall(r'name="imageMode" value="([^"]+)"',(root/'popup.html').read_text())==['original','compress','gray','block']
+print('Coverage in Settings only; native mode radio group: OK')
 
 import json
 m=json.loads((root/'manifest.json').read_text())
-assert m['name']=='FeatherTrim' and m['version']=='0.6.0'
+assert m['name']=='FeatherTrim' and m['version']=='0.7.0'
 for name in ['popup','options','reader']:
     page=(root/f'{name}.html').read_text()
     assert 'lang="en"' in page
