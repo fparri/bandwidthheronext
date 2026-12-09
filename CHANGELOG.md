@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2 — URL Compatibility (beta)
+
+- Permit encoded parentheses in public image paths, preserving the raw URL.
+- Permit up to two terminal encoded equals in nonempty Public CDN values, only on explicitly authorized hosts. Keep sensitive-key, delimiter and double-encoding exclusions.
+- Add four exact Wikimedia and Unsplash user URLs, negative fixtures and native browser regression cases.
+- API 11: update both components; no changes to compression, storage, permissions, popup layout or rate limit.
+
 ## 0.7.1 — Compact Popup (beta)
 
 - Fix the Block-mode popup regression reported by GitHub Actions: primary actions exceeded the existing 580 px budget. Align Profile with its selector; place the restore button beside Click to load; reduce redundant spacing while retaining labels and usable targets.

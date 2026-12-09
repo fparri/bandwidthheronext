@@ -19,7 +19,7 @@ function config(): array {
     $c=array_replace($defaults,$c);foreach($defaults as $key=>$v)if(!is_int($c[$key])||$c[$key]<1)fail(503,'Invalid configuration');
     $contact=$c['user_agent_contact']??'';
     if(!is_string($contact)||strlen($contact)>180||preg_match('/[^\x20-\x7e]|[()]/',$contact))fail(503,'Invalid User-Agent contact');
-    $c['user_agent']='FeatherTrim/0.7.1'.($contact!==''?' ('.$contact.')':'');
+    $c['user_agent']='FeatherTrim/0.7.2'.($contact!==''?' ('.$contact.')':'');
     if(!array_key_exists('rate_dir',$c))$c['rate_dir']=sys_get_temp_dir().'/feathertrim-rate-'.hash('sha256',__DIR__.$c['token']);
     if(!is_string($c['rate_dir']))fail(503,'Invalid rate limiter directory');return $c;
 }
@@ -32,7 +32,7 @@ try {
         $rateReady=true;$rateError=null;
         try{(new FeatherTrimRateLimiter($c))->check();}catch(FeatherTrimError $e){$rateReady=false;$rateError=$e->getMessage();}
         $webp=extension_loaded('gd')&&function_exists('imagewebp')&&(gd_info()['WebP Support']??false);
-        $curl=extension_loaded('curl');$dom=class_exists('DOM\HTMLDocument');jsonResponse(['php'=>PHP_VERSION,'apiVersion'=>10,'avif'=>function_exists('imagecreatefromavif')&&(gd_info()['AVIF Support']??false),'webp'=>$webp,'curl'=>$curl,'dom'=>$dom,'exif'=>function_exists('exif_read_data'),'rateLimiter'=>$rateReady,'rateError'=>$rateError,'ready'=>PHP_VERSION_ID>=80400&&$webp&&$curl&&$dom&&$rateReady,'maxInput'=>$c['max_input'],'maxPixels'=>$c['max_pixels'],'requestsPerMinute'=>$c['requests_per_minute']]);
+        $curl=extension_loaded('curl');$dom=class_exists('DOM\HTMLDocument');jsonResponse(['php'=>PHP_VERSION,'apiVersion'=>11,'avif'=>function_exists('imagecreatefromavif')&&(gd_info()['AVIF Support']??false),'webp'=>$webp,'curl'=>$curl,'dom'=>$dom,'exif'=>function_exists('exif_read_data'),'rateLimiter'=>$rateReady,'rateError'=>$rateError,'ready'=>PHP_VERSION_ID>=80400&&$webp&&$curl&&$dom&&$rateReady,'maxInput'=>$c['max_input'],'maxPixels'=>$c['max_pixels'],'requestsPerMinute'=>$c['requests_per_minute']]);
     }
     if($op==='html'){
         $url=$_GET['url']??'';if(!is_string($url))fail(400,'Invalid URL');validateUrl($url);(new FeatherTrimRateLimiter($c))->consume();$r=fetchPublic($url,min($c['max_input'],2*1024*1024),'text/html,application/xhtml+xml',null,$c['user_agent']);if(!in_array($r['type'],['text/html','application/xhtml+xml'],true))fail(415,'Resource is not HTML');jsonResponse(htmlResult($r['body']));

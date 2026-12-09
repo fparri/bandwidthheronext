@@ -31,8 +31,8 @@ const FeatherTrim = (() => {
   const standard='^https://[a-z0-9.-]+\\.[a-z]+/[^?#]+\\.(?:jpe?g|png|webp|avif|gif)$';
   const extended=origin+'[^?#]+(?:\\?(?:(?:[a-z][a-z0-9_-]*=[a-z0-9.,-]+|'+formatFlags.join('|')+')(?:&|$))*)?$';
   // Explicit opt-in for public CDN hosts. Values are opaque; do not decode or
-  // strip them. Limit syntax to unambiguous ASCII and selected escaped values.
-  const publicPair='(?:[a-z][a-z0-9_-]*=(?:[a-z0-9._~,+:-]|%2c|%3a|%20)*|'+formatFlags.join('|')+')';
+  // strip them. Permit up to two encoded padding equals at the end of a nonempty value.
+  const publicPair='(?:[a-z][a-z0-9_-]*=(?:(?:[a-z0-9._~,+:-]|%2c|%3a|%20)+(?:%3d){0,2})?|'+formatFlags.join('|')+')';
   const publicQuery='^https://[a-z0-9.-]+\\.[a-z]+/[^?#]+\\?(?:'+publicPair+'(?:&|$))+$';
   const publicRE=new RegExp(publicQuery,'i');
   // Substring guards on keys (not values), plus exact protocol/identity keys.
@@ -52,7 +52,7 @@ const FeatherTrim = (() => {
   const provenance=provenanceSources.map(source=>'^https://[a-z]+\\.wikimedia\\.org/[^?#]+\\?utm_source='+source+'&utm_campaign=parser&utm_content=thumbnail$');
   const provenanceRE=provenance.map(p=>new RegExp(p,'i'));
   // RFC 3986: preserve the original escaped path. Permit space, colon and
-  // slash escapes (CDN transformations and embedded image URIs), plus high
+  // slash and parenthesis escapes (CDN transformations and file names), plus high
   // octets (as before). Reject encoded ASCII aliases, ambiguous delimiters and malformed
   // escapes before redirecting. Never decode the request sent to the origin.
   const sep='(?:/|%2f|;|%20)';
@@ -71,7 +71,7 @@ const FeatherTrim = (() => {
       '^https?://[^/]+/[^?]*'+nested+'[^/%?]*(?::|%3a)'
     ],
     'path-encoding':[
-      '^[^?]*%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-9a-e])',
+      '^[^?]*%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-7a-e])',
       '^[^?]*%(?:[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)',
       '^https?://[^/]+/[^?]*(?:&|[\\\\<>])',
       '^[^?]*'+sep+'\\.\\.(?:'+sep+'|[?]|$)',

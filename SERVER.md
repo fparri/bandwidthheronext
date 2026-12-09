@@ -1,22 +1,22 @@
 # FeatherTrim — self-hosted PHP server
 
-API 10 · PHP 8.4+ · Beta. Use only a personal, authenticated HTTPS endpoint. Requires GD with WebP, cURL, DOM HTMLDocument, EXIF (recommended) and HTTPS; AVIF decoding is optional. Recommended memory limit: 128 MiB. No database, Composer, Node server, VPS or cron. The host must allow outbound DNS and HTTP(S) and a private writable directory for a small rate-limit counter.
+API 11 · PHP 8.4+ · Beta. Use only a personal, authenticated HTTPS endpoint. Requires GD with WebP, cURL, DOM HTMLDocument, EXIF (recommended) and HTTPS; AVIF decoding is optional. Recommended memory limit: 128 MiB. No database, Composer, Node server, VPS or cron. The host must allow outbound DNS and HTTP(S) and a private writable directory for a small rate-limit counter.
 
 ## Install or update
 
 1. Extract the PHP ZIP and upload all files, including `.htaccess`, to a directory such as `public_html/feathertrim/`. Make sure PHP files execute rather than being served as source. Apache 2.4 needs AllowOverride enabled; the supplied rules deny direct access to every file except `index.php`. Configure equivalent restrictions on Nginx or other servers. Never publish configuration backups.
 2. For a new installation copy `config.example.php` to `config.php`, generate a 64-character hexadecimal token locally with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` or `openssl rand -hex 32`, and set `$token`. Keep this file and token private. For upgrades see below.
 3. The default private rate-limit directory is automatically created under `sys_get_temp_dir()` as `feathertrim-rate-<hash>`. If required by your hosting, set `rate_dir` to a dedicated absolute path outside **all** web document roots (e.g. `/home/myaccount/feathertrim-rate`). This is an example, not your actual account path. The directory must be writable and owned by the PHP user where ownership can be checked; 0700 directory and 0600 state-file permissions are enforced. Do not select an account home or a shared folder: use a dedicated directory. Respect `open_basedir`; never set permissions to 0777.
-4. In the extension enter `https://your-domain.example/feathertrim/index.php` and the token, select **Check connection**, confirm API 10 and **Ready**, then **Save settings**. Enable data saving and reload a public page.
+4. In the extension enter `https://your-domain.example/feathertrim/index.php` and the token, select **Check connection**, confirm API 11 and **Ready**, then **Save settings**. Enable data saving and reload a public page.
 
-Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server User-Agent is `FeatherTrim/0.7.1` with optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
+Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server User-Agent is `FeatherTrim/0.7.2` with optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
 
 ## Upgrade from API 9 or earlier
 
 - Turn the extension off and clear the old server image cache using the old settings page and backend, before replacing PHP files. If the cache was already empty, no image files need removing.
-- Upload the API 10 backend. Preserve your private token and non-cache settings; use the new `config.example.php` as a reference. Remove the obsolete `cache_dir`, `ttl`, `max_cache`, `gc_interval` settings and the old `cache.php` file manually; simply extracting a ZIP does not delete obsolete files. Never overwrite `config.php` with a placeholder token. The new implementation has no migration or cleanup code for the old image archive.
+- Upload the API 11 backend. Preserve your private token and non-cache settings; use the new `config.example.php` as a reference. Remove the obsolete `cache_dir`, `ttl`, `max_cache`, `gc_interval` settings and the old `cache.php` file manually; simply extracting a ZIP does not delete obsolete files. Never overwrite `config.php` with a placeholder token. The new implementation has no migration or cleanup code for the old image archive.
 - If you want to delete the old private cache directory, do so manually only after ensuring the old backend is no longer active and verifying that it is the dedicated old directory. If the temporary path is inaccessible, ask your hosting provider. It may be cleaned automatically but this is not guaranteed. Do not delete the whole system temporary directory or the new rate-limit directory. The old browser cache expires according to the browser's own policy; clearing it is optional.
-- Update the existing browser installation in its original folder. The browser IDs, settings, statistics and access-token header are unchanged. Check API 10 in Settings. The old API's image-cache operations are not supported.
+- Update the existing browser installation in its original folder. The browser IDs, settings, statistics and access-token header are unchanged. Check API 11 in Settings. The old API's image-cache operations are not supported.
 
 ## Runtime configuration
 
@@ -37,7 +37,7 @@ The server defaults to `Cache-Control: no-store`. When the final, non-redirected
 
 ## API and security
 
-All calls require `X-FeatherTrim-Token`, never a token in the URL. `GET ?op=check` returns PHP/module support, API 10, `rateLimiter`, `rateError` and limits. `GET ?op=html&url=<encoded-public-URL>` returns selected text in JSON, optionally gzip. `GET ?op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.org/path/image?width=800&q=80` uses an opaque source tail; `scope` must be `standard`, `extended` or `public`.
+All calls require `X-FeatherTrim-Token`, never a token in the URL. `GET ?op=check` returns PHP/module support, API 11, `rateLimiter`, `rateError` and limits. `GET ?op=html&url=<encoded-public-URL>` returns selected text in JSON, optionally gzip. `GET ?op=image&q=65&side=1920&gray=0&scope=extended&src=https://cdn.example.org/path/image?width=800&q=80` uses an opaque source tail; `scope` must be `standard`, `extended` or `public`.
 
 Image responses expose `X-FeatherTrim-Original`, `X-FeatherTrim-Result` and `X-FeatherTrim-Reason`. Errors expose `X-FeatherTrim-Error` and JSON; Chromium ORB may block JSON in image context. Authentication, SSRF validation, global IP checks, DNS pinning, verified TLS, maximum two validated redirects and input limits remain in force. `public` is an explicit client-side opt-in on public CDN hosts, not a server ACL; the authenticated caller chooses scope. On a cross-host redirect public scope becomes extended. URL filters are heuristic, not a guarantee of public content. No site cookies, authorization or referrer forwarded. Provider access logs may contain source URLs; manage their retention. PHP validates raster data before decoding; animations, unsupported formats, oversized images, no-transform and no-gain results can be left unchanged. Server CPU and upstream bandwidth are not part of client savings.
 
@@ -56,8 +56,5 @@ Image responses expose `X-FeatherTrim-Original`, `X-FeatherTrim-Result` and `X-F
 
 Check the endpoint and token, PHP version, required modules and private rate-directory permissions. Test one public image with **Image test** in Settings. A successful direct test does not prove browser interception. If compression remains unreliable, collect the popup's domain and reason counts without publishing confidential URLs or tokens. Repeated compression increases server CPU and upstream traffic; measure 429 errors and host resource usage before considering higher limits.
 
-### 0.7.1
-API 10 is unchanged; existing 0.7.0 and 0.6.0 servers remain compatible. This patch changes the popup and native layout tests; the backend changes only its User-Agent version.
-
-### 0.7.0
-API 10 is unchanged; the 0.6.0 server remains compatible. The 0.7.0 backend adds a `Retry-After` header (seconds until the next rate window) for HTTP 429 and updates its User-Agent. For native and live-site validation, follow [the release gate](docs/RELEASE_GATE.md) in the source repository.
+### 0.7.2
+API 11 requires the matching extension and PHP backend. The wire fields are unchanged, but both validators now accept encoded parentheses in paths and bounded terminal encoded equals in Public CDN values. Keep the existing private config.php, token and rate state. See [the release gate](docs/RELEASE_GATE.md).

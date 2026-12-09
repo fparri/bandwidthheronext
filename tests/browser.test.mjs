@@ -14,13 +14,14 @@ const token='a'.repeat(64),png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQA
 const origins=[],proxies=[];
 const wikiHost='thumb.wikimedia.org';
 const wikiAllowed=["https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/La_costa_di_Riccione.jpg/330px-La_costa_di_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail", "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Madonna_del_mare_Riccione.jpg/250px-Madonna_del_mare_Riccione.jpg?utm_source=it.wikipedia.org&utm_campaign=parser&utm_content=thumbnail"];
+wikiAllowed.push(...JSON.parse(await readFile('tests/user-url-regressions.json','utf8')).wiki);
 const wikiDenied=[wikiAllowed[0]+'&token=secret',wikiAllowed[0].replace('it.wikipedia.org','private.internal')];
 const allowed=['/photo.jpg?width=800&format=webp&fit=scale&v=1','/render?id=123&dpr=1.5&auto=format,compress','/still.gif','/background?width=800&fit=cover&format=jpeg','/frame-photo?id=42&v=7','/thimg/demo=/290x163/smart/https%3A//images.example.com/photo.jpg?','/thumb/https%3A%2F%2Fimages.example.com%2Fphoto.jpg','/akamai.jpg?imwidth=300&imdensity=2','/imgix?fit=fillmax&fm=webp&w=300','/photo-gedi.jpg?webp','/photo-flag.jpg?width=800&webp'];
 const denied=['/private-photo.jpg?token=secret','/unrecognized?format=secret','/advanced?rect=0,0,800,600','/a%2Fprivate/photo.jpg','/thumb/https%3A//127.0.0.1/photo.jpg','/photo%252F.jpg','/signed.jpg?webp&token=secret','/not-flag.jpg?webp=1'];
-const publicAllowed=['/render?crop=16%3A9&custom=opaque-value','/thumbnail?q=tbn:ANd9GcT_example','/render?utm_source=public.news&width=800'];
+const publicAllowed=['/render?crop=16%3A9&custom=opaque-value','/thumbnail?q=tbn:ANd9GcT_example','/render?utm_source=public.news&width=800','/photo-1796714575757-8a263aa9ef04?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D','/render?id=abc%3d%3D&width=500'];
 const publicFailure='/failed-photo?custom=opaque';
 const responsiveFailure='/failed-responsive.jpg?custom=opaque';
-const publicDenied=['/render?width=800&access_token=secret','/render?x-amz-credential=secret','/render?format=webp&src=private','/render?foo=%26token%3Dsecret'];
+const publicDenied=['/render?width=800&access_token=secret','/render?x-amz-credential=secret','/render?format=webp&src=private','/render?foo=%26token%3Dsecret','/render?id=abc%3Ddef','/render?id=abc%3D%3D%3D','/render?id=abc%3D&token=secret'];
 const key=join(profile,'fixture.key'),cert=join(profile,'fixture.crt');
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj',`/CN=${proxyHost}`,'-addext',`subjectAltName=DNS:${originHost},DNS:${proxyHost},DNS:${wikiHost}`,'-keyout',key,'-out',cert],{stdio:'ignore'});
 const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res)=>{

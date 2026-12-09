@@ -22,9 +22,9 @@ function validateImageUrl(string $url,array $p,string $scope): void {
     if(!in_array($scope,['standard','extended','public'],true))fail(400,'Invalid image coverage');
     $path=$p['path']??'';$host=strtolower($p['host']??'');
     if(!preg_match('~^/[a-z0-9._%+!,;=:/()\x7e-]+$~iD',$path))fail(400,'Image path not allowed');
-    // Allow only unambiguous ASCII escapes (space, slash, colon) and high
+    // Allow only unambiguous ASCII escapes (space, slash, colon, parentheses) and high
     // octets. Decode once for security checks, never for the outgoing URL.
-    if(preg_match('/%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-9a-e]|[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)/i',$path))fail(400,'Path encoding not allowed');
+    if(preg_match('/%(?:[014567][0-9a-f]|3[0-9b-f]|2[1-7a-e]|[^0-9a-f]|[0-9a-f](?:[^0-9a-f]|$)|$)/i',$path))fail(400,'Path encoding not allowed');
     $decoded=rawurldecode($path);
     if(preg_match('~(?:^|[/; ])(?:private|secure|auth|oauth|login|account|session|token|signed|download-token|favicon[^/]*|pixel[^/]*|cleardot[^/]*|collect|pagead|generate_204|log204|\.\.)(?:[/; ]|$)|\.(?:svgz?|ico)$|(?:token|signature|session|auth|password|credential|secret|jwt|sig|key)=~iD',$decoded)||preg_match('/(?:^|\.)(?:google-analytics\.com|doubleclick\.net)$/D',$host))fail(400,'Restricted path, tracking or excluded format');
     // Only the outer URL is fetched. Do not follow an embedded URI as a
@@ -44,7 +44,7 @@ function validateImageUrl(string $url,array $p,string $scope): void {
           ||preg_match('~(?:^|&)(?:sig|sid|uid|user|op|scope|side|gray|src|url|uri|redirect|redirect_uri|code|state|x-amz-[a-z0-9_-]*|x-goog-[a-z0-9_-]*|x-ms-[a-z0-9_-]*)=~i',$raw)
           ||preg_match('~(?:^|&)[a-z0-9_-]+=eyj[a-z0-9_-]+\.[a-z0-9_-]+\.~i',$raw))fail(400,'Potentially sensitive query');
         foreach(explode('&',preg_replace('/&$/D','',$raw)) as $pair){
-            if(!preg_match('!^(?:[a-z][a-z0-9_-]*=(?:[a-z0-9._~,+:-]|%2c|%3a|%20)*|webp|avif|jpg|jpeg|png|gif)$!iD',$pair))fail(400,'CDN query syntax not allowed');
+            if(!preg_match('!^(?:[a-z][a-z0-9_-]*=(?:(?:[a-z0-9._~,+:-]|%2c|%3a|%20)+(?:%3d){0,2})?|webp|avif|jpg|jpeg|png|gif)$!iD',$pair))fail(400,'CDN query syntax not allowed');
         }
         return;
     }
@@ -135,7 +135,7 @@ function browserMaxAge(array $headers,int $now,int $responseDelay=0): int {
     }else return 0;
     return (int)max(0,min(3600,$ttl-$age));
 }
-function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.7.1'): array {
+function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.7.2'): array {
     if(!extension_loaded('curl'))fail(503,'cURL unavailable');
     for($hop=0;$hop<=2;$hop++) {
         [$p,$host]=validateUrl($url,$imageScope);$ip=resolvedIp($host);$port=$p['scheme']==='https'?443:80;
