@@ -135,7 +135,7 @@ function browserMaxAge(array $headers,int $now,int $responseDelay=0): int {
     }else return 0;
     return (int)max(0,min(3600,$ttl-$age));
 }
-function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.7.0'): array {
+function fetchPublic(string $url,int $max,string $accept,?string $imageScope=null,string $userAgent='FeatherTrim/0.7.1'): array {
     if(!extension_loaded('curl'))fail(503,'cURL unavailable');
     for($hop=0;$hop<=2;$hop++) {
         [$p,$host]=validateUrl($url,$imageScope);$ip=resolvedIp($host);$port=$p['scheme']==='https'?443:80;

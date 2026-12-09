@@ -4,7 +4,7 @@
 
 Save mobile data and make browsing lighter. FeatherTrim is a free, open-source browser extension that compresses eligible public images through your own PHP server or blocks selected resources before downloading them.
 
-**Version 0.7.0 · Beta · English interface · GPL-3.0-or-later**
+**Version 0.7.1 · Beta · English interface · GPL-3.0-or-later**
 
 ## What you can do
 
@@ -16,7 +16,7 @@ Save mobile data and make browsing lighter. FeatherTrim is a free, open-source b
 
 ## Get started
 
-1. Download the versioned artifact (`feathertrim-<version>.zip`) from GitHub Actions, or the individual browser ZIP from the project's release. Extract the browser ZIP matching your browser (for example, `feathertrim-chromium-0.7.0.zip`).
+1. Download the versioned artifact (`feathertrim-<version>.zip`) from GitHub Actions, or the individual browser ZIP from the project's release. Extract the browser ZIP matching your browser (for example, `feathertrim-chromium-0.7.1.zip`).
 2. **Chrome / Edge / Brave:** open the browser's Extensions page, enable Developer mode, select **Load unpacked**, and choose the extracted folder.
 3. **Firefox 140+:** open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and choose `manifest.json`. A signed package is required for ordinary permanent installation. These ZIPs are unsigned beta builds.
 4. Open FeatherTrim in the toolbar. For compression or HTML Lite, configure your personal HTTPS PHP server: follow the [server setup guide](SERVER.md), enter the endpoint and access token in **Settings**, choose **Check connection**, and save. API 10 is required.
@@ -49,7 +49,7 @@ FeatherTrim sends eligible image URLs to your own server, without forwarding sit
 
 ## Updating
 
-Version 0.7.0 uses API 10, unchanged from 0.6.0. If you already use 0.6.0, updating the browser extension is sufficient. If your previous version has stored server images, turn FeatherTrim off and clear its server cache once **before** replacing the backend. Then follow the [server upgrade instructions](SERVER.md) to remove the obsolete files and update your private configuration. Keep your endpoint, access token, browser installation folder and browser settings. Reload the extension, use **Check connection**, confirm API 10 and turn data saving back on. If installing into a new browser profile, export and import your settings (the token and statistics are not included).
+Version 0.7.1 uses API 10, unchanged from 0.6.0. If you already use 0.6.0, updating the browser extension is sufficient. If your previous version has stored server images, turn FeatherTrim off and clear its server cache once **before** replacing the backend. Then follow the [server upgrade instructions](SERVER.md) to remove the obsolete files and update your private configuration. Keep your endpoint, access token, browser installation folder and browser settings. Reload the extension, use **Check connection**, confirm API 10 and turn data saving back on. If installing into a new browser profile, export and import your settings (the token and statistics are not included).
 
 ## Help and development
 

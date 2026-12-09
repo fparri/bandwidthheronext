@@ -130,12 +130,22 @@ await evaluate(pg,`document.querySelector('#image').click()`);await until(()=>re
 const status=await stats();console.log('Real DNR and click restore: OK; redirect counter:',status.blocked);assert(status.blocked>=1,'redirect counter');
 ui=await openPage(`chrome-extension://${id}/popup.html`);await until(async()=>await evaluate(ui,`document.querySelector('#enabled')?.checked===true`));console.log('Popup initialization: OK');
 // A narrow initial viewport must not shrink the content's intrinsic width.
-for (const width of [190,376]) {
-  await ui.send('Emulation.setDeviceMetricsOverride',{width,height:600,deviceScaleFactor:1,mobile:false});
-  const layout=await evaluate(ui,`(()=>{const main=document.querySelector('main');return {root:document.documentElement.offsetWidth,body:document.body.offsetWidth,overflow:main.scrollWidth>main.clientWidth,header:document.querySelector('h1').getBoundingClientRect().height,mode:document.querySelector('#mode').getBoundingClientRect().width,actions:document.querySelector('.actions').getBoundingClientRect().bottom}})()`);
-  assert.equal(layout.root,376);assert.equal(layout.body,376);assert.equal(layout.overflow,false);assert(layout.header<26);assert(layout.mode>=130);assert.equal(await evaluate(ui,`document.querySelectorAll('#mode input[type=radio]').length`),4);assert(layout.actions<=580);
+// Exercise every mode: Block has more visible controls than Compress or Gray.
+for (const mode of ['block','compress','gray','original']) {
+  if(mode!=='block'){
+    await save({enabled:true,mode,profile:'balanced',preserve:true,click:true,server:'https://example.com/feathertrim/index.php',token});
+    await ui.send('Page.reload');
+  }
+  await until(async()=>await evaluate(ui,`document.querySelector('#enabled')?.checked===true && document.querySelector('#mode input:checked')?.value===${JSON.stringify(mode)} && document.querySelector('#blockArea')?.hidden===${mode!=='block'} && document.querySelector('#grayArea')?.hidden===${mode!=='gray'}`));
+  for (const width of [190,376]) {
+    await ui.send('Emulation.setDeviceMetricsOverride',{width,height:600,deviceScaleFactor:1,mobile:false});
+    const layout=await evaluate(ui,`(async()=>{await document.fonts.ready;const main=document.querySelector('main');main.scrollTop=0;return {root:document.documentElement.offsetWidth,body:document.body.offsetWidth,overflow:main.scrollWidth>main.clientWidth,header:document.querySelector('h1').getBoundingClientRect().height,mode:document.querySelector('#mode').getBoundingClientRect().width,actions:document.querySelector('.actions').getBoundingClientRect().bottom,choices:[...document.querySelectorAll('#mode .mode-choice span')].map(e=>({width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height}))}})()`);
+    const context=`${mode}, viewport ${width}: ${JSON.stringify(layout)}`;
+    console.log('Popup layout:',context);
+    assert.equal(layout.root,376,context);assert.equal(layout.body,376,context);assert.equal(layout.overflow,false,context);assert(layout.header<26,context);assert(layout.mode>=130,context);assert.equal(await evaluate(ui,`document.querySelectorAll('#mode input[type=radio]').length`),4,context);assert.equal(layout.choices.length,4,context);assert(layout.choices.every(c=>c.width>=24&&c.height>=24),context);assert(layout.actions<=580,context);
+  }
 }
-await ui.send('Emulation.clearDeviceMetricsOverride');console.log('Popup intrinsic width and compact layout: OK');
+await ui.send('Emulation.clearDeviceMetricsOverride');console.log('Popup intrinsic width and compact layout: OK (all four modes)');
 
 }
 }catch(error){

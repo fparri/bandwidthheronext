@@ -15,12 +15,12 @@ main{max-width:760px;margin:auto;padding:24px}
 html.popup-page{width:376px;min-width:376px;max-width:none}
 body.popup{width:376px;min-width:376px;max-width:none}
 .popup main{padding:8px 12px;max-height:590px;overflow-y:auto;scrollbar-gutter:stable;font-size:13px;line-height:1.35}
-.popup .topbar{margin-bottom:10px;gap:9px}
+.popup .topbar{margin-bottom:7px;gap:9px}
 .popup .topbar img{width:32px;height:32px;flex:none}
 .popup h1{font-size:17px;white-space:nowrap;letter-spacing:-.02em}
 .popup .topbar small{font-size:11px}
 .popup .switch{flex:none}
-.popup section{padding:8px 12px;margin-bottom:8px}
+.popup section{padding:7px 12px;margin-bottom:7px}
 .popup h2{font-size:13px;margin-bottom:4px}
 .popup label:not(.check):not(.switch){font-size:12px;margin:5px 0 2px}
 .popup select{padding:6px 7px;min-height:34px;margin:0 0 3px}
@@ -28,14 +28,14 @@ body.popup{width:376px;min-width:376px;max-width:none}
 .popup .textbutton{min-height:28px;padding:3px 6px}
 .popup .stat{font-size:32px}
 .popup .statline{margin:0}
-.popup .bar{margin:7px 0 4px}
-.popup .metrics{margin:7px 0 0}
+.popup .bar{margin:5px 0 3px}
+.popup .metrics{margin:5px 0 0}
 .popup .metric{display:flex;align-items:baseline;gap:7px;padding:5px 8px}
 .popup .metric strong{font-size:17px;overflow-wrap:anywhere;min-width:0}
 .popup .metric small{font-size:11px;flex:none}
-.popup .subdetails{margin:5px 0}
-.popup .site{margin-top:5px;padding-top:5px}
-.popup .status{font-size:11px;margin:3px 0 6px}
+.popup .subdetails{margin:4px 0}
+.popup .site{margin-top:4px;padding-top:4px}
+.popup .status{font-size:11px;margin:3px 0 2px}
 .popup .actions{margin:0 0 8px;flex-wrap:nowrap}
 .popup .actions button{padding-inline:6px;min-width:0;white-space:nowrap}
 .popup .diagnostic{margin:0;padding:8px 12px}
@@ -105,7 +105,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin-top:8px}
 
 /* FeatherTrim: restrained green identity; native focus and fixed popup sizing retained. */
 .popup .topbar img{width:36px;height:36px}
-.popup .topbar{padding:3px 0}
+.popup .topbar{padding:0}
 .popup .summary{background:var(--soft);border-color:var(--line)}
 .popup .summary .stat{font-weight:750}
 .popup .summary .metric{background:var(--panel)}
@@ -118,7 +118,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin-top:8px}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .popup .switch{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:5px 8px;min-height:32px}
 .popup .iconbutton{display:grid;place-items:center;min-width:32px;min-height:32px;padding:5px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
-.popup .metric{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:8px}
+.popup .metric{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;padding:5px 7px;min-width:0}
 .popup .metric .ui-icon{width:21px;height:21px;color:var(--muted)}
 .popup .metric strong{display:block;font-size:19px;line-height:1.15}
 .popup label .ui-icon,.settings h2 .ui-icon{margin-right:5px}
@@ -134,9 +134,19 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin-top:8px}
 .mode-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .popup label.mode-choice{position:relative;margin:0!important;cursor:pointer;min-width:0}
 .mode-choice input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0;padding:0}
-.mode-choice span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);border-radius:8px;min-height:49px;font-size:11px;padding:4px 1px;overflow-wrap:anywhere}
+.mode-choice span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);border-radius:8px;min-height:44px;font-size:11px;padding:3px 1px;overflow-wrap:anywhere}
 .mode-choice .ui-icon{width:20px;height:20px}
 .mode-choice input:checked+span{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .mode-choice input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
 .popup .metric small{white-space:normal;overflow-wrap:anywhere}
 .popup #exportDiagnostics{margin-top:5px}
+
+/* Keep the profile reachable in every mode without a second vertical row. */
+.popup #qualityArea{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:0 0 3px}
+.popup #qualityArea label{margin:0}
+.popup #qualityArea select{margin:0;min-width:0}
+.popup .mode-choice .ui-icon{margin:0}
+/* Block mode: keep restore alongside its related toggle, not on a third row. */
+.popup #blockArea{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:3px 8px}
+.popup #blockArea>label:first-child{grid-column:1/-1}
+.popup #blockArea #restoreAll{margin:0}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 — Compact Popup (beta)
+
+- Fix the Block-mode popup regression reported by GitHub Actions: primary actions exceeded the existing 580 px budget. Align Profile with its selector; place the restore button beside Click to load; reduce redundant spacing while retaining labels and usable targets.
+- Extend native layout checks to all four image modes, both initial viewport widths, and report actual dimensions on failure. Keep the 580 px budget and every functional assertion.
+- API 10, interception, compression, authentication, rate limiting, storage and settings unchanged (backend User-Agent version only).
+
 ## 0.7.0 — Reliability & measurement (beta)
 
 - Preserve responsive image candidates on recovery; bounded per-element URL attempts, no destructive removal of srcset.

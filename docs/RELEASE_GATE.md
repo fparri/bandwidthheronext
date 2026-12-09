@@ -1,6 +1,6 @@
 # FeatherTrim 1.0 release gate
 
-Status: open. This is a checklist, not evidence that checks passed. Record version, date, browser/version, PHP/version and anonymized results for each. The 0.7.0 is a beta.
+Status: open. This is a checklist, not evidence that checks passed. Record version, date, browser/version, PHP/version and anonymized results for each. The 0.7.1 is a beta. The user-provided 0.7.0 CI log confirms native DNR, responsive fallback and popup initialization, but fails the popup height budget; rerun the full 0.7.1 workflow.
 
 ## Automated and security checks
 
