@@ -1,6 +1,6 @@
 # FeatherTrim — self-hosted PHP server
 
-API 12 · PHP 8.4+ · Beta. Use only a personal, authenticated HTTPS endpoint. Requires GD with WebP, cURL, DOM HTMLDocument, EXIF (recommended) and HTTPS; AVIF decoding is optional. Recommended memory limit: 128 MiB. No database, Composer, Node server, VPS or cron. The host must allow outbound DNS and HTTP(S) and a private writable directory for a small rate-limit counter.
+API 12 · PHP 8.4+ · Version 1.0.0 (owner-reported acceptance; formal gate pending). Use only a personal, authenticated HTTPS endpoint. Requires GD with WebP, cURL, DOM HTMLDocument, EXIF (recommended) and HTTPS; AVIF decoding is optional. Recommended memory limit: 128 MiB. No database, Composer, Node server, VPS or cron. The host must allow outbound DNS and HTTP(S) and a private writable directory for a small rate-limit counter.
 
 ## Install or update
 
@@ -9,7 +9,7 @@ API 12 · PHP 8.4+ · Beta. Use only a personal, authenticated HTTPS endpoint. R
 3. The default private rate-limit directory is automatically created under `sys_get_temp_dir()` as `feathertrim-rate-<hash>`. If required by your hosting, set `rate_dir` to a dedicated absolute path outside **all** web document roots (e.g. `/home/myaccount/feathertrim-rate`). This is an example, not your actual account path. The directory must be writable and owned by the PHP user where ownership can be checked; 0700 directory and 0600 state-file permissions are enforced. Do not select an account home or a shared folder: use a dedicated directory. Respect `open_basedir`; never set permissions to 0777.
 4. In the extension enter `https://your-domain.example/feathertrim/index.php` and the token, select **Check connection**, confirm API 12 and **Ready**, then **Save settings**. Enable data saving and reload a public page.
 
-Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server User-Agent is `FeatherTrim/0.8.1` with optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
+Optional: set `user_agent_contact` to a public contact URL or email, up to 180 printable ASCII characters without parentheses. Some origins (including Wikimedia) require descriptive contact information for automated clients. The server User-Agent is `FeatherTrim/0.8.3` with optional contact. See https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en . This is not a way to bypass origin restrictions.
 
 ## Upgrade from API 9 or earlier
 
@@ -55,6 +55,15 @@ Image responses expose `X-FeatherTrim-Original`, `X-FeatherTrim-Result` and `X-F
 | 503 | Configuration, rate limiter or required PHP module unavailable |
 
 Check the endpoint and token, PHP version, required modules and private rate-directory permissions. Test one public image with **Image test** in Settings. A successful direct test does not prove browser interception. If compression remains unreliable, collect the popup's domain and reason counts without publishing confidential URLs or tokens. Repeated compression increases server CPU and upstream traffic; measure 429 errors and host resource usage before considering higher limits.
+
+### 1.0.0
+API 12 unchanged. Compared with 0.9.9, only the product User-Agent version changes in the PHP runtime. The owner reports successful PHP compression and API 12 operation on the RC. No server update is required for an existing API 12 deployment. See TEST-RESULTS.md in the source archive for the evidence limits.
+
+### 0.9.9 — 1.0 RC1
+API 12 unchanged. Backend runtime changes only the product User-Agent version. Updating the backend is optional if API 12 is already deployed. Keep private `config.php`, token and rate state. Full native PHP and hosted validation are still required; an optional real-transport CLI test is available in the source archive (`php tests/live-upstream.test.php <public HTTPS image URL without query>`). It requires PHP 8.4+, cURL, GD with WebP and DOM. It does not expose URLs or tokens in its numeric result.
+
+### 0.8.3
+API 12 unchanged. Backend identical to 0.8.1 except the User-Agent version string. No server update is required if API 12 is already deployed. Keep the private config and token. No image cache, limit or security policy change.
 
 ### 0.8.1
 API 12 is unchanged; the 0.8.0 backend is compatible. The optional PHP update changes only the product version in the User-Agent. Recovery and the per-tab capacity pause are implemented in the browser, not the server. After three paired capacity responses (429/503/509) in 30 seconds the affected tab uses originals until navigation or settings change. In-flight requests may still finish. The server rate limiter, authentication, URL grammar, upstream limits and no-image-storage policy are unchanged. Do not infer the origin of a 509 without hosting logs.

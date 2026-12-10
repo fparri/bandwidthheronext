@@ -40,3 +40,14 @@ for(const coverage of modes){
 }
 assert.equal(H.imageScope('https://cdn.example.com/a?width=800&format=webp&fit=scale','extended'),'extended');
 console.log('Compact DNR rules and fail-closed query policy: OK');
+
+// Generated rules never modify site response headers, in any mode or coverage.
+for(const mode of ['original','compress','gray','block'])for(const coverage of modes){
+ const rules=H.rules(H.normalize({...base,mode,coverage,cdnDomains:['cdn.example.com'],media:true,fonts:true}));
+ assert(rules.every(r=>!r.action.responseHeaders?.length));
+ for(const r of rules.filter(r=>r.action.type==='redirect')){
+  assert(r.condition.excludedInitiatorDomains.includes('example.org'));
+  assert(r.condition.excludedRequestDomains.includes('example.org'));
+ }
+}
+console.log('No response-header modification; manual exclusion guards: OK');

@@ -3,6 +3,10 @@ from pathlib import Path
 import hashlib
 import json
 import zipfile
+import shutil
+import subprocess
+import sys
+import tempfile
 
 root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
@@ -24,5 +28,26 @@ for name in expected:
         if name.startswith('feathertrim-php-'):
             assert set(archive.namelist()) == {'index.php','rate.php','lib.php','config.example.php','.htaccess','LICENSE','LICENSE-MIT','NOTICE.md','INSTALL.md'}
         else:
-            assert json.loads(archive.read('manifest.json'))['version'] == version
+            extension_files = {'background.js','blank.svg','content.css','content.js','core.js',
+                'icons/icon.svg','icons/icon128.png','icons/icon16.png','icons/icon32.png','icons/icon48.png',
+                'manifest.json','options.html','options.js','placeholder.svg','popup.html','popup.js',
+                'reader.html','reader.js','ui.css','ui.js'}
+            assert set(archive.namelist()) == extension_files | {'LICENSE','LICENSE-MIT','NOTICE.md'}
+            manifest = json.loads(archive.read('manifest.json'))
+            assert manifest['version'] == version
+            assert manifest['permissions'] == ['storage','declarativeNetRequestWithHostAccess','webRequest','tabs']
+# Build a temporary copy with deliberately planted non-distribution files.
+# Identical ZIP bytes prove exclusion as well as deterministic packaging.
+with tempfile.TemporaryDirectory() as temp:
+    work=Path(temp)
+    for folder in ('extension','server','scripts'):
+        shutil.copytree(root/folder, work/folder, ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+    for name in ('LICENSE','LICENSE-MIT','NOTICE.md','SERVER.md'):
+        shutil.copy2(root/name,work/name)
+    for name in ('extension/local-secret.txt','extension/options.js.bak','server/config.php','server/debug.log'):
+        (work/name).write_text('NON_DISTRIBUTION_TEST_SENTINEL')
+    subprocess.run([sys.executable,str(work/'scripts/package.py')],check=True)
+    for name in expected:
+        assert (work/'dist'/name).read_bytes()==(dist/name).read_bytes(),name
+print('Explicit deployment allowlists and reproducible packages with planted files: OK')
 print(f'Versioned packages, manifests, ZIP integrity and checksums: OK ({version})')

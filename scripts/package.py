@@ -20,8 +20,15 @@ def archive(name, entries):
             info=zipfile.ZipInfo(k,(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o100644<<16
             z.writestr(info,v)
     return path
+# Explicit deployment allowlist: never include local notes, backups or secrets.
+EXTENSION_FILES = (
+    'background.js','blank.svg','content.css','content.js','core.js',
+    'icons/icon.svg','icons/icon128.png','icons/icon16.png','icons/icon32.png','icons/icon48.png',
+    'manifest.json','options.html','options.js','placeholder.svg','popup.html','popup.js',
+    'reader.html','reader.js','ui.css','ui.js',
+)
 for target in ('chromium','firefox'):
-    files={p.relative_to(ROOT/'extension').as_posix():p.read_bytes() for p in (ROOT/'extension').rglob('*') if p.is_file()}
+    files={name:(ROOT/'extension'/name).read_bytes() for name in EXTENSION_FILES}
     m=json.loads(json.dumps(base))
     if target=='firefox':
         m['background']={'scripts':['core.js','background.js']};m.pop('minimum_chrome_version',None)

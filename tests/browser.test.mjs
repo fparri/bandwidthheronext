@@ -40,6 +40,10 @@ const tls=createTLS({key:await readFile(key),cert:await readFile(cert)},(req,res
   const imgs=[...publicAllowed,...publicDenied,publicFailure].map(src=>`<img src="${src}" width="40" height="40">`).join('');
   res.setHeader('Content-Type','text/html');res.end('<!doctype html>'+imgs+`<picture><source media="(min-width: 1px)" srcset="${responsiveFailure} 1x"><img id="responsive" src="/fallback.jpg" srcset="/fallback.jpg 1x" sizes="40px" width="40" height="40"></picture>`);return;
  }
+ if(req.url==='/csp-check'){
+  res.setHeader('Content-Security-Policy',"img-src 'self'");
+  res.setHeader('Content-Type','text/html');res.end('<!doctype html><img id="csp-image" src="/csp-original.jpg" width="40" height="40">');return;
+ }
  if(req.url==='/gallery-recovery'){
   res.setHeader('Content-Type','text/html');res.end(`<!doctype html><picture><source media="(min-width: 1px)" srcset="${cancelledPath} 1x"><img id="aborted" src="/gallery-fallback.jpg" width="80" height="80"></picture><img id="healthy" src="${wikiAllowed[0]}" width="80" height="80"><div style="height:10000px"></div><img id="lazy" loading="lazy" src="${lazyPath}" width="80" height="80">`);return;
  }
@@ -160,6 +164,20 @@ const after='/after-busy.jpg?width=200';await appendImage(after,'after');assert(
 await pg.send('Page.navigate',{url:`https://${originHost}/capacity-page?reload=1`});await until(async()=>await evaluate(pg,`location.search==='?reload=1'&&!!document.getElementById('capacity')`));
 const resume='/after-navigation.jpg?width=200';await appendImage(resume,'resume');assert(proxies.some(p=>p.source.endsWith(resume)),'compression must resume after navigation');
 console.log('Native 509 burst, direct originals during pause and navigation reset: OK');
+// CSP must remain enforced, including on an explicitly excluded page.
+await save(networkSettings);
+await pg.send('Page.navigate',{url:`https://${originHost}/csp-check`});
+await until(async()=>await evaluate(pg,`location.pathname==='/csp-check'&&!!document.getElementById('csp-image')`));
+const csp=async()=>await evaluate(pg,`(async()=>({header:(await fetch('/csp-check',{cache:'no-store'})).headers.get('Content-Security-Policy'),blocked:await new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(false);img.onerror=()=>resolve(true);img.src='data:image/png;base64,${png.toString('base64')}';})}))()`);
+assert.deepEqual(await csp(),{header:"img-src 'self'",blocked:true});
+await save({...networkSettings,excluded:[originHost]});
+const prevOrigins=origins.filter(x=>x==='/csp-original.jpg').length,prevProxies=proxies.filter(x=>x.source===`https://${originHost}/csp-original.jpg`).length;
+await pg.send('Page.reload');
+await until(async()=>origins.filter(x=>x==='/csp-original.jpg').length>prevOrigins&&await evaluate(pg,`(()=>{const i=document.getElementById('csp-image');return !!(i?.complete&&i.naturalWidth>0)})()`));
+assert.equal(proxies.filter(x=>x.source===`https://${originHost}/csp-original.jpg`).length,prevProxies);
+assert.deepEqual(await csp(),{header:"img-src 'self'",blocked:true});
+console.log('CSP preserved and manual site exclusion loads originals: OK');
+
 assert.equal(await save({enabled:true,mode:'block',preserve:true,click:true}),1);
 await pg.send('Page.navigate',{url:`http://fixture.feathertrim.example.com:${fixture.address().port}/`});const dims=await until(async()=>{const r=await evaluate(pg,`(()=>{const i=document.querySelector('#image');return i?.complete&&i.naturalWidth?{w:i.width,h:i.height,n:i.naturalWidth,mark:i.getAttribute('data-feathertrim-placeholder')}:null})()`);return r?.mark==='click'?r:null;});assert.deepEqual(dims,{w:240,h:120,n:300,mark:'click'});assert.equal(requests,0,'original should not be downloaded');
 await evaluate(pg,`document.querySelector('#image').click()`);await until(()=>requests===1);await until(async()=>await evaluate(pg,`document.querySelector('#image').naturalWidth===1`));

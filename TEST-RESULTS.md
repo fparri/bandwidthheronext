@@ -1,33 +1,80 @@
-# FeatherTrim 0.8.1 — Test results
+# FeatherTrim 1.0.0 — release evidence
 
-Image Reliability & Proxy Resilience. Technical beta / feature freeze. Baseline 0.8.0, unchanged API 12. Extension update required; PHP change only version string in User-Agent, optional if API 12 is already deployed.
+Date: 2026-12-09. API 12. Numbered build based on the 0.9.9 RC. Owner acceptance reported; formal stable gate not fully evidenced.
 
-## User evidence (not controlled benchmarks)
+## Owner acceptance (reported by the user, 2026-12-09)
 
-- Wikipedia, Italian Ferrovie dello Stato Italiane article: 54 redirects, 54 observed outcomes, 35 cancellations, 19 starts, 3 compressed, 16 browser proxy cache, no proxy errors/fallbacks, 18 excluded formats/tracking, one query syntax. Anonymous report: 101246→5858 B on measured images, not page traffic. User confirms many images missing in Extended and Public CDNs, all visible in Originals and Standard. Screenshots include missing logos and photographs. Root cause of browser cancellations remains unproven.
-- Unsplash: all images visible across four modes, useful compression in Public CDNs; 24 starts, 18 compressions, six proxy HTTP 509 errors and six direct originals/fallbacks, zero cancelled. 573435→110718 B (462717 B, 80.69% of measured payload). Eight residual syntax exclusions. 509 source/quota unknown. No limit increase justified.
+The owner marked the following ten checks complete in the conversation, referring to the previously supplied 0.9.9 RC. This is an external attestation, not an independent execution in this environment. No browser versions, raw logs, CI run link, hosting details or measured benchmark totals were supplied with this checklist.
 
-## Implementation and design review
+- [x] Installazione Chromium — Verifica salvataggio impostazioni e tutte le modalità.
+- [x] Installazione Firefox — Verifica intercettazione effettiva delle richieste.
+- [x] Backend PHP — Verifica API 12 e compressione reale.
+- [x] Wikipedia — Controlla immagini ed esclusione manuale del dominio.
+- [x] Unsplash — Controlla compressione e gestione degli errori 509.
+- [x] La Stampa e ANSA — Controlla copertura, layout e risparmio.
+- [x] Cache del browser — Confronta caricamenti a freddo e a caldo.
+- [x] Connessione lenta — Misura il risparmio effettivo.
+- [x] GitHub Actions — Superamento integrale dei workflow.
+- [x] Revisione finale — Sicurezza, usabilità e assenza di regressioni.
 
-- Retain all three policies and all URL/security guards. Reliability first: target original request URL and document/frame on observed terminal error or cancellation, notify the content script without awaiting its response in the serialized worker queue. The bounded correlation map temporarily retains the original event URL (max 1800 characters, max 1024 request IDs), cleared on terminal/reset/navigation as applicable. Never include these values in persistent counters/export. At DOM milestones independently check completed broken selected candidates. In the document keep a bounded set (256 URLs, 30 seconds); retry completed broken candidates or, after 3 seconds, matching stalled visible candidates without intrinsic width. Healthy images, uncorrelated incomplete candidates and offscreen incomplete candidates are not retried. Preserve source attributes and native selection; max 8 distinct URLs per element, one try each. A new visible replacement can race with the delayed check, so a bounded redundant request is possible. No blanket polling, no global rewrite, no forced offscreen lazy loads. A terminal event is not proof of visual failure; the content check is required. Recovery does not guarantee every CSS image or every browser state.
-- Per-tab capacity pause after three paired proxy statuses 429/503/509 in a rolling 30-second window. Session allow rule priority 90 for HTTP(S) GET images only, excludes the proxy host so auth/header rules remain active. Exact fallback rules retain priority 100. Pause persists until navigation/closure/settings change, not across tabs. Already dispatched requests can finish. No retry timer, permission, persistent URL history, new server quota, or forced reload. Volatile burst history is lost if the worker restarts before threshold. Not a global circuit breaker or proof of quota. Popup status and numerical `networkFallback` / `proxyPauses` explain these events, not confirmed recovery success.
-- Alternative approaches rejected for now: site-specific bypass would sacrifice known useful coverage; global bypass on every cancellation would misclassify legitimate responsive cancellations; DOM-only rewrite would lose pre-download interception and could duplicate original traffic; webRequestBlocking is not available for ordinary Chromium MV3; global timed breaker needs additional coordination. Keep CSP/ORB, authentication, SSRF, native HTTP cache, rate limiter, image codecs and UI structure unchanged.
+## 1.0.0 local verification
 
-## Executed locally (2026-12-09)
+- SHA-256 verified all four original RC archives before extracting the actual RC source.
+- Runtime change restricted to the version string in manifest, popup and both PHP User-Agent occurrences. Test version assertion updated. No changes to algorithms, permissions, SSRF, CSP/ORB, recovery, exclusion handling, API 12, rate limiting, storage or dependency policies.
+- `bash scripts/test.sh`: PASS for available checks; GD and DOM skipped; optional AVIF GD skipped. DNR and DOM simulations, negative security checks, real animated fixture pass-through, URL policy, rate limiting, static UI and benchmark fixture all passed.
+- `python3 tests/http.test.py`: PASS with simulated upstream.
+- `python3 scripts/package.py`, `python3 tests/package.test.py`, `sha256sum -c SHA256SUMS.txt`: PASS; explicit package allowlists, deterministic build, planted local files excluded.
+- Native browser, full PHP and hosted tests were not independently repeated in this session. Prior RC environment blockers are documented below. The owner's external checklist remains the evidence for its reported outcomes.
 
-- `bash scripts/test.sh`: PASS on Node 22.16.0 and PHP 8.4.24. 3195 Extended URL regressions, 97 Public CDN cases, 768 path-escape combinations; earlier exact Wikimedia and Unsplash URLs, JS/simulated DNR/PHP parity. Background mock: paired frame/document-specific notification, no notification for unrelated/private/wrong document, capacity threshold including 509 before ORB, only affected tab, exclusion of proxy from allow, navigation reset and late previous-page failures, numeric counters. Simulated DOM/clock: silent terminal recovery, responsive attribute preservation, healthy/lazy bypass, visible stalled candidate, retry bound and expiration, milestone fallback. Static UI, HAR fixture, PHP security/header/cache/rate tests passed. GD/DOM/AVIF GD skipped (modules unavailable); concurrent limiter 3 allowed / 9 rejected.
-- `python3 tests/http.test.py`: PASS (API 12, upstream simulated, authentication, raw policy, no stored image files, freshness, rate limiter). No native cURL/GD/DOM assertion.
-- `node --check tests/browser.test.mjs`: PASS. Added native Chromium regression for forced DevTools Fetch abort on redirected responsive candidate, naturalWidth and original recovery, offscreen lazy preservation; sequential 509 burst, direct originals while paused, navigation resumes compression. Existing native checks remain. Attempt `node tests/browser.test.mjs`: FAIL before actual tests, extension page unavailable in local Chromium; temporary profile cleanup succeeded. Native regression fixture is unvalidated; GitHub gate remains mandatory. Firefox unavailable. No claim of live-page fix or 1.0 readiness.
-- Versioned ZIP generation, archive integrity and SHA-256 checks: verified by packaging tests. No runtime library/permission additions.
+## Release decision
 
-## External research used (2026-12-09)
+The 10-point acceptance checklist is complete by owner report. This does not individually establish the separate native migration from 0.8.2 (including failure-path cleanup), or every detailed subcase in docs/RELEASE_GATE.md. No detailed gate is waived. The numbered 1.0.0 build is supplied for owner use; formal stable classification remains pending that evidence. No claim of independent CI success on the newly numbered build, certification, signing or external publication. Future distributed revisions must use a higher version number. Existing API 12 backend need not be updated. A clean reinstall is preferable if moving from 0.8.2 and native migration cannot be verified.
 
-- HTML Living Standard, image loading / complete / selected source / lazy semantics: https://html.spec.whatwg.org/multipage/images.html and https://html.spec.whatwg.org/multipage/embedded-content.html . A selected broken image may be detected by complete plus zero natural width; incomplete does not prove a failure.
-- Chromium Blink implementation: https://chromium.googlesource.com/chromium/src/third_party/+/1854cc757886dc7d492f358476fa41a376677b12/blink/renderer/core/loader/image_loader.cc ; previous error events can be cancelled during source updates. This is a plausible mechanism, not proof for the live page.
-- Chrome webRequest and DNR: https://developer.chrome.com/docs/extensions/reference/api/webRequest and https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest ; observe request lifecycle, session tab IDs and rule priority; no ordinary MV3 blocking webRequest. Document targeting: https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Work_with_documentId and https://developer.chrome.com/docs/extensions/reference/api/tabs .
-- Circuit breaker pattern: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker and https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html ; bounded bypass rather than repeated retries. The per-tab pause is deliberately simpler and not a full closed/open/half-open breaker.
-- Public regression page: https://it.wikipedia.org/wiki/Ferrovie_dello_Stato_Italiane ; inspected public page, not live extension/network execution.
+---
 
-## Release gate
+## Historical report: 0.9.9 RC (before owner acceptance)
 
-Open: exact 0.8.1 CI, Wikipedia visual regression, Unsplash repeat, Firefox native, GD/DOM/cURL complete, real hosting load and security validation, independent cold/warm quantitative benchmark. See docs/RELEASE_GATE.md. No gate weakened. No new features before stability evidence.
+# FeatherTrim 0.9.9 — 1.0 RC1 test results
+
+Date: 2026-12-09. API 12. Release candidate, not stable. Manifest/package version 0.9.9 intentionally precedes 1.0.0.
+
+## Provenance and scope
+
+- Extracted the actual 0.8.3 source ZIP. All four 0.8.3 ZIPs match the supplied SHA256SUMS file; source ZIP integrity passed. This is a local integrity check, not an independent signature.
+- Reviewed the master prompt, release gate, manifest, rule creation/application and recovery tests, PHP URL and transport policy, rate limiting, HTTP tests, UI contract, CI and package inventory. This is not a complete penetration test or a code security certification.
+- No changes to permissions, exclusion policy, CSP/ORB, TLS, SSRF, URL acceptance, image compression, rate limits, HTML Lite, persistent image storage, profiles or defaults. PHP runtime change: product User-Agent version only. The capacity pause after actual proxy capacity errors remains unchanged; no automatic site-compatibility exclusion.
+- New guard refuses generated rules containing response-header modifications before native DNR validation/application; mock injects a forbidden rule and verifies prior rules and settings remain unchanged. Legacy response-rule migration remains from 0.8.3.
+- Explicit browser package inventory; existing PHP inventory retained. Negative packaging test adds four dummy non-distribution files in a temporary project and verifies all three generated ZIPs remain byte-identical. No private config is shipped.
+- Three real, synthetic two-frame GIF/APNG/WebP fixtures (created with Pillow in development, no runtime dependency). Nine exact original-byte comparisons: animation, pixel-limit and no-transform for each. Added an opt-in CLI real HTTPS upstream test; it does not change production code or bypass SSRF checks.
+
+## Executed on 0.9.9
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| `bash scripts/test.sh` | PASS | Node 22.16.0, PHP 8.4.24. Syntax, 3,195 Extended URL cases, 768 path-escape combinations, 97 Public CDN cases; policy parity simulated, worker and DOM mocks, static UI, HAR fixture, PHP security/cache/rate checks. GD/DOM skipped; AVIF GD optional skipped. |
+| Forbidden generated response rules | PASS (mock) | Injected CSP-removal rule rejected, previous rules/settings preserved. |
+| GIF/APNG/WebP pass-through | PASS | All nine byte-identical outcomes on synthetic encoded files, without GD. No compression quality or EXIF/alpha claim. |
+| `python3 tests/http.test.py` | PASS (fixture) | Auth, URL guards, freshness, repeated rate accounting, no image files, rate limiter, fail-closed corrupted rate state. Real PHP endpoint, simulated origin transport. |
+| `bash scripts/test.sh --full` | BLOCKED, exit 255 | GD missing; DOM and cURL absent too. The full gate is not weakened. |
+| `php tests/live-upstream.test.php ...` | BLOCKED, exit 3 | PHP extension preflight correctly fails before outbound fetch. External DNS lookup also unavailable. No real transport tested. |
+| `node tests/browser.test.mjs` | BLOCKED, exit 1 | Chromium 144.0.7559.96; extension page unavailable before functional assertions. Managed ExtensionInstallBlocklist is `*`; no attempt to change the policy. Temporary profile cleanup OK. |
+| Firefox native | NOT RUN | Firefox unavailable locally. |
+| GitHub Actions / hosted API / live sites / real 0.8.2 upgrade | NOT RUN | No suitable connected runner or configured test hosting; do not infer pass from workflow files or mocks. |
+| Packaging | PASS | Versioned ZIPs, allowlists, deterministic repeated build with planted files, manifests, license and SHA256; see accompanying checksums. |
+
+Generic mock background error warnings are expected from deliberate negative cases; exit status was 0. No new live data savings measurement; do not interpret synthetic tests as web traffic benchmarks.
+
+## Prior evidence, not candidate benchmarks
+
+On 0.8.0, the user observed missing images on the Italian Wikipedia Ferrovie dello Stato Italiane article in Extended/Public, with 35 cancellations out of 54 tracked redirects; Originals/Standard displayed all. Unsplash displayed all images in all modes with 18 successful Public CDN compressions, six proxy HTTP 509 errors and six direct/fallback responses; reported measured image payload 573435 → 110718 B, not total page traffic. The exact cause of Wikipedia cancellation and hosting 509 remains unproven. Original image recovery and temporary per-tab capacity pause introduced by 0.8.1 are not validated live. 0.8.2 CSP approach is withdrawn; 0.8.3 migration mock is retained. The earlier full 0.8.3 report remains in its source archive.
+
+## Research and decisions
+
+- Chrome DNR API: https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest/ — dynamic rules persist across updates and sessions; preserve separate legacy removal. Generated rules containing response modifications are now rejected. No new permissions or response alteration.
+- Chrome extension testing: https://developer.chrome.com/docs/extensions/how-to/test/end-to-end-testing and https://developer.chrome.com/blog/extension-news-june-2025 — use supported headless/testing binaries, no circumvention of managed policy. Existing CI uses Chrome for Testing.
+- Mozilla temporary installation and signing: https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/ and https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/ — temporary and signed permanent installation differ; no signing or store publishing done.
+- OWASP SSRF Prevention: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html — retain destination validation, DNS pinning and per-hop redirect checks. Native transport still unverified.
+
+## Release decision
+
+1.0.0 STABLE: **BLOCKED**. The RC can be installed for testing. The complete CI, native Chromium/Firefox, real PHP/GD/DOM/cURL and hosting, real migration, browser cache, EXIF/alpha and quality, live-site compatibility/exclusions and real measured savings on multiple pages including slow connection are mandatory. See `docs/RELEASE_GATE.md`. No gate waived. No claim of certified security, full coverage or production stability.

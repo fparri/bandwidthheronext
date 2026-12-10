@@ -91,12 +91,24 @@ function add(delta,lastHttp,reason,networkError){
 async function clearOverrides(tabId){if(tabId===undefined)capacityFailures.clear();else capacityFailures.delete(tabId);for(const r of redirects.values())if(tabId===undefined||r.tabId===tabId)delete r.source;const rules=await api.declarativeNetRequest.getSessionRules();const ids=rules.filter(r=>tabId===undefined||r.condition.tabIds?.includes(tabId)).map(r=>r.id);if(ids.length)await api.declarativeNetRequest.updateSessionRules({removeRuleIds:ids});}
 async function apply(s){
  const old=await api.declarativeNetRequest.getDynamicRules(),next=FeatherTrim.rules(s);
+ // Defense in depth: generated rules must never modify response headers.
+ if(next.some(r=>r.action?.responseHeaders?.length))throw Error('Response-header modification is forbidden.');
  const checks=await Promise.all(next.map(r=>api.declarativeNetRequest.isRegexSupported({regex:r.condition.regexFilter,isCaseSensitive:false,requireCapturing:r.action.type==='redirect'&&!!r.action.redirect.regexSubstitution})));
  const bad=checks.findIndex(r=>!r.isSupported);
  if(bad>=0)throw Error(`Rule ${next[bad].id} not supported by the browser (${checks[bad].reason||'reason unavailable'}). Change coverage or update the browser.`);
  await api.declarativeNetRequest.updateDynamicRules({removeRuleIds:old.map(r=>r.id),addRules:next});
  try{await api.action.setBadgeText({text:s.enabled?'ON':''});await api.action.setBadgeBackgroundColor({color:'#16543e'});}catch(e){console.warn('Badge update failed');}}
-const init=()=>serial(async()=>{const s=await settings();await apply(s);await api.storage.local.set({settings:s});});
+// FeatherTrim never modifies response headers. Dynamic rules can survive upgrades;
+// remove legacy response-header rules before reading settings or validating new rules.
+async function removeLegacyResponseRules(){
+ const dnr=api.declarativeNetRequest;
+ const ids=rules=>rules.filter(r=>r.action?.type==='modifyHeaders'&&r.action.responseHeaders?.length).map(r=>r.id);
+ const dynamic=ids(await dnr.getDynamicRules());
+ if(dynamic.length)await dnr.updateDynamicRules({removeRuleIds:dynamic,addRules:[]});
+ const session=ids(await dnr.getSessionRules());
+ if(session.length)await dnr.updateSessionRules({removeRuleIds:session});
+}
+const init=()=>serial(async()=>{await removeLegacyResponseRules();const s=await settings();await apply(s);await api.storage.local.set({settings:s});});
 api.runtime.onInstalled.addListener(init);api.runtime.onStartup.addListener(init);
 api.tabs.onRemoved.addListener(id=>{serial(async()=>{tabDomains.delete(id);await clearOverrides(id);});});
 api.tabs.onUpdated.addListener((id,change)=>{if(change.status==='loading')serial(async()=>{tabDomains.delete(id);await clearOverrides(id);});});

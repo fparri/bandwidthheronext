@@ -26,6 +26,25 @@ const message=m=>new Promise(resolve=>handlers.message(m,{url:'chrome-extension:
 (async()=>{
  dynamicRules=[{id:40,action:{type:'redirect',redirect:{regexSubstitution:'obsolete-rule'}}}];
  await handlers.installed();assert.equal(db.settings.coverage,'extended');assert.equal(db.settings.cdnDomains[0],'cdn.example.com');assert(dynamicRules.length>1);assert(!dynamicRules.some(r=>r.id===40));
+ // Regression: legacy response-header modifications are removed even if new DNR
+ // regex validation fails. Existing safe rules and settings are not discarded.
+ const oldSafe=dynamicRules.slice(),oldSettings=JSON.stringify(db.settings);
+ const legacy={id:999,action:{type:'modifyHeaders',responseHeaders:[{header:'Content-Security-Policy',operation:'remove'}]},condition:{regexFilter:'^https:'}};
+ const oldAllow={id:998,action:{type:'allow'},condition:{tabIds:[4]}};
+ dynamicRules.push(legacy);sessionRules=[legacy,oldAllow];rejectRegex=true;
+ await assert.rejects(handlers.installed(),/memoryLimitExceeded/);
+ assert.deepEqual(dynamicRules,oldSafe);assert.deepEqual(sessionRules,[oldAllow]);assert.equal(JSON.stringify(db.settings),oldSettings);
+ rejectRegex=false;await handlers.startup();assert(dynamicRules.every(r=>!r.action.responseHeaders?.length));sessionRules=[];
+ console.log('Legacy response-header rules removed before rule validation: OK (mock)');
+ // A future rule-generator regression must fail before installing unsafe rules.
+ const safeBefore=JSON.stringify(dynamicRules),settingsBefore=JSON.stringify(db.settings);
+ const originalRules=vm.runInContext('FeatherTrim.rules',ctx);
+ vm.runInContext(`FeatherTrim.rules=()=>[{id:999,action:{type:'modifyHeaders',responseHeaders:[{header:'Content-Security-Policy',operation:'remove'}]},condition:{regexFilter:'^https:'}}]`,ctx);
+ const unsafe=await message({type:'save',settings:{...db.settings,coverage:'standard'}});
+ assert.equal(unsafe.ok,false);assert.match(unsafe.error,/Response-header modification is forbidden/);
+ assert.equal(JSON.stringify(dynamicRules),safeBefore);assert.equal(JSON.stringify(db.settings),settingsBefore);
+ vm.runInContext('FeatherTrim',ctx).rules=originalRules;
+ console.log('Unsafe generated response-header rules rejected before installation: OK (mock)');
  const before=lastFetch;let denied=await message({type:'purge',server:'https://other.example.net/index.php',token:db.settings.token});assert.equal(denied.ok,false);assert.equal(lastFetch,before);assert.match(denied.error,/Unknown operation/);
  const url='https://cdn.example.net/photo.jpg';
  let r=await message({type:'image-test',url});assert.equal(r.ok,true);assert.equal(r.original,1000);assert.equal(r.received,100);assert.equal(r.mime,'image/webp');assert.equal(r.cache,undefined);assert.equal(lastFetch.opts.cache,'no-store');assert.equal(lastFetch.opts.credentials,'omit');assert.equal(lastFetch.opts.redirect,'error');assert.equal(lastFetch.opts.headers['X-FeatherTrim-Token'],'a'.repeat(64));assert.equal(db.stats,undefined);

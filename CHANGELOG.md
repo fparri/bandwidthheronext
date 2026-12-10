@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.0.0 — owner acceptance build (formal stable gate pending)
+
+- Promote 0.9.9 (1.0 RC1) to numbered 1.0.0 packages after the owner reported all ten acceptance checks complete on 2026-12-09.
+- No functional changes: only manifest/popup version, PHP User-Agent version, test version assertion and release documentation. API 12, permissions, security guards, manual exclusions and all defaults unchanged.
+- Record the owner-reported checks separately from local results; exact native migration from 0.8.2 and individually unrecorded detailed gate evidence remain outstanding. No claim of independent CI rerun, formal stability, signing or store publication.
+
+## 0.9.9 — 1.0 Release Candidate 1 (not stable)
+
+- Based on verified 0.8.3 source; retain all manual exclusions, CSP/ORB, permissions, URL policies, recovery, capacity pause, image compression and API 12.
+- Reject any generated response-header modifications before applying new dynamic rules, even if a future rule-generator regression attempts to introduce them. Mock negative test verifies previous safe rules and settings remain unchanged.
+- Restrict Chromium and Firefox packages to an explicit file allowlist; regression tests plant local secret/backup files and verify they do not change the ZIPs. Retain the PHP allowlist.
+- Test real synthetic two-frame GIF, APNG and WebP files for byte-identical animation, no-transform and pixel-limit preservation, including without GD. Add opt-in native PHP HTTPS upstream test.
+- Native browser and complete PHP gates remain blocked in the current environment; no stable release or external publication claim. Package version 0.9.9 remains below the eventual 1.0.0 version.
+
+## 0.8.3 — Security & Reliability (beta)
+
+- Rebase directly on 0.8.1; withdraw the 0.8.2 CSP-related approach. No modification of response security headers or automatic compatibility exclusions. Existing manual exclusions and bounded original-image recovery remain.
+- Remove legacy own dynamic/session response-header modification rules before initial settings read and DNR validation, including when replacement rule validation fails. Keep existing preferences and valid request-header rules.
+- Add mock migration and generated-rule/exclusion regression tests and a native CSP/manual exclusion fixture (native execution blocked in the local environment).
+- Keep API 12, permissions, compression, URL policies, backend security, rate limits, privacy, existing capacity pause and image-cache policy unchanged. Backend User-Agent version only.
+- Local non-full suite and HTTP fixture pass; full PHP/native browser/live-site gates remain open. No stable release claim.
+
 ## 0.8.1 — Image Reliability & Proxy Resilience (beta)
 
 - Add document/frame-targeted terminal-request recovery for eligible original candidates, including cancellations without a DOM error event. Completed broken images are also checked at document milestones. A visible stalled candidate with a matching terminal event can retry after three seconds; offscreen incomplete candidates are not forced. Keep responsive attributes and bounded per-element retries.

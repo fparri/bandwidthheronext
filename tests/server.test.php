@@ -43,6 +43,15 @@ check(browserMaxAge(['cache-control'=>'max-age=600','age'=>'500'],$now,4)===96,'
 $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=');
 check(imageResult($png,65,1920,true,10000000,true)===unchangedImage($png,'image/png','no-transform'),'no-transform preserves raster');
 echo "Rate limiting, HTTP freshness and no-transform: OK\n";
+// Real synthetic encoded animations: preservation must not require GD.
+foreach(json_decode(file_get_contents(__DIR__.'/animated-images.json'),true,512,JSON_THROW_ON_ERROR) as $kind=>$encoded){
+    $data=base64_decode($encoded,true);check(is_string($data), 'Fixture base64');
+    $r=imageResult($data,40,4,true,10000000);
+    check($r['reason']==='animation'&&$r['data']===$data,'Animated '.$kind.' must remain byte-identical');
+    $r=imageResult($data,40,4,true,1);check($r['reason']==='pixel-limit'&&$r['data']===$data,'Pixel-limit original '.$kind);
+    $r=imageResult($data,40,4,true,10000000,true);check($r['reason']==='no-transform'&&$r['data']===$data,'No-transform original '.$kind);
+}
+echo "GIF/APNG/WebP animation, no-transform and pixel-limit originals: OK\n";
 $strict=in_array('--full',$argv,true);
 if(function_exists('imagewebp')){$im=imagecreatetruecolor(800,600);imagefilledrectangle($im,0,0,800,600,imagecolorallocate($im,35,180,90));ob_start();imagepng($im,null,0);$png=ob_get_clean();$r=imageResult($png,65,400,false,10000000);check($r['mime']==='image/webp','webp');check(strlen($r['data'])<strlen($png),'webp gain');$dim=getimagesizefromstring($r['data']);check($dim[0]===400&&$dim[1]===300,'resize');$big=imageResult($png,65,400,false,10);check($big['data']===$png&&$big['reason']==='pixel-limit','pixel limit safely passes original');echo "GD: OK\n";}elseif($strict)throw new RuntimeException('GD missing');else echo "GD: SKIP (not installed)\n";
 if(class_exists('DOM\\HTMLDocument')){$r=htmlResult('<!doctype html><title>Test</title><article><h1>Titolo</h1><p>Ciao</p><script>evil()</script></article>');check($r['title']==='Test'&&in_array('Ciao',$r['paragraphs'],true)&&!str_contains(implode(' ',$r['paragraphs']),'evil'),'reader');$r=htmlResult('<!doctype html><meta charset="utf-8"><title>HTML Lite</title><main><p>Primo<p>Secondo<script>evil()</script></main>');check($r['title']==='HTML Lite'&&$r['paragraphs']===['Primo','Secondo'],'reader HTML5 implicit paragraph closing');echo "DOM: OK\n";}elseif($strict)throw new RuntimeException('DOM missing');else echo "DOM: SKIP (not installed)\n";

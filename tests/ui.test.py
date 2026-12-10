@@ -42,7 +42,7 @@ print('Coverage in Settings only; native mode radio group: OK')
 
 import json
 m=json.loads((root/'manifest.json').read_text())
-assert m['name']=='FeatherTrim' and m['version']=='0.8.1'
+assert m['name']=='FeatherTrim' and m['version']=='1.0.0'
 for name in ['popup','options','reader']:
     page=(root/f'{name}.html').read_text()
     assert 'lang="en"' in page
